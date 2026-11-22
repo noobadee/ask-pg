@@ -761,6 +761,31 @@ def main():
                 else section_blocks(element, 2)
             )
 
+            if not any(
+                body_part.strip() and not body_part.startswith("<!--")
+                for body_part in body
+            ):
+                continue
+
+            seen.add(universal_id)
+
+            markdown = (
+                "\n\n".join(
+                    [f"<!-- id:{universal_id} -->", f"# {title_of(element)}"] + body
+                )
+                + "\n"
+            )
+
+            titled_ancestors = [
+                ancestor
+                for ancestor in element.iterancestors()
+                if isinstance(ancestor.tag, str) and ancestor.tag in TITLED
+            ]
+
+            element_type = (
+                element.tag if element.tag in UNIT else f"{element.tag}_intro"
+            )
+
     # print(f"CODE: {len(CODE)}")
     # print(f"PASS: {len(PASS)}")
     # print(f"DROP: {len(DROP)}")
