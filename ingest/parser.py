@@ -776,7 +776,7 @@ def main():
                 + "\n"
             )
 
-            titled_ancestors = [
+            ancestors = [
                 ancestor
                 for ancestor in element.iterancestors()
                 if isinstance(ancestor.tag, str) and ancestor.tag in TITLED
@@ -785,6 +785,43 @@ def main():
             element_type = (
                 element.tag if element.tag in UNIT else f"{element.tag}_intro"
             )
+
+            is_release = any(
+                element_id == "release" or element_id.startswith("release-")
+                for element_id in [universal_id]
+                + [ancestor.get("id", "") for ancestor in ancestors]
+            )
+
+            record = {
+                "id": universal_id,
+                "page_id": universal_id,
+                "url": f"{base}/{universal_id}.html",
+                "doc_version": arguments.version,
+                "element_type": element_type,
+                "title": title_of(element),
+                "breadcrumb": " > ".join(
+                    [title_of(ancestor) for ancestor in ancestors] + [title_of(element)]
+                ),
+                "parent_id": ancestors[-1].get("id") if ancestors else None,
+                "ancestor_ids": [ancestor.get("id") for ancestor in ancestors],
+                "doc_type": "release_notes"
+                if is_release
+                else ("reference" if element.tag == "refentry" else "guide"),
+                "xrefs": sorted({reference for reference in REFS if reference}),
+                "num_of_characters": len(markdown),
+                "markdown": markdown,
+            }
+
+            file.write(json.dumps(record, ensure_ascii=False) + "\n")
+            (output_directory / f"md{universal_id}.md").write_text(
+                markdown, encoding="utf-8"
+            )
+            stats[element_type] += 1
+            num_of_characters += len(markdown)
+
+    print("units by type:", dict(stats), "| total characters:", num_of_characters)
+    print("unhandled tags (fell back to passthrough):", dict(UNHANDLED.most_common(30)))
+    print("unresolved linkends:", len(UNRESOLVED), list(UNRESOLVED)[:10])
 
     # print(f"CODE: {len(CODE)}")
     # print(f"PASS: {len(PASS)}")
