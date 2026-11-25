@@ -1,2 +1,4 @@
+# requirements-dev.txt (development)
+-r requirements.txt
 ipykernel
 ruff
