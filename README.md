@@ -6,6 +6,11 @@
 
 Get the project running locally in a few minutes.
 
+### Prerequisites
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- Git
+
 ### 1. Clone the repositoty
 
 ```bash
