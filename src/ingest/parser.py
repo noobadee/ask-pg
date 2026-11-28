@@ -354,7 +354,8 @@ def classify(uid, anc_ids):
     if top == "biblio": return "bibliography"
     if top == "reference":
         if sub is None: return "intro"
-        return {...}.get(sub, "reference_other")   # keep your existing dict
+        return {"sql-commands": "sql_command", "reference-client": "client_app",
+                "reference-server": "server_app"}.get(sub, "reference_other")
     if top == "appendixes": return APPX.get(sub, "appendix_misc")
     return PARTS.get(top, "guide")
 
