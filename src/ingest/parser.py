@@ -103,7 +103,12 @@ def inline_el(c, code=False):
     t = c.tag
     if t in DROP: return ""
     if t == "xref":
-        REFS.append(c.get("linkend")); return xref_text(c.get("linkend"))
+        lid = c.get("linkend"); REFS.append(lid)
+        txt = xref_text(lid)
+        tgt = IDS.get(lid)
+        if not code and tgt is not None and tgt.tag == "varlistentry" and tgt.find("term/varname") is not None:
+            return code_span(txt)
+        return txt
     if t == "optional":
         return "[" + norm(inline(c, code)) + "]"
     if t == "footnoteref":
