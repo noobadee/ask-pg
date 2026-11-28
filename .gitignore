@@ -16,6 +16,7 @@ dummy_data/
 knowledge_base/
 notebooks/
 output_directory/
+src/out/
 scripts/
 .env
 .ruff_cache/
