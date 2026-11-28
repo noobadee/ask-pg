@@ -8,4 +8,4 @@ version = "0.1.0"
 requires-python = ">=3.12"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/app"]
+packages = ["src/app", "src/ingest"]
