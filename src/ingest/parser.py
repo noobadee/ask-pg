@@ -304,11 +304,22 @@ def sect(el, level):
     out.append("#" * min(level, 6) + " " + title_of(el))
     return out + section_blocks(el, level + 1)
 
+def refentry_pointer(c):
+    n = c.find("refnamediv/refname")
+    p = c.find("refnamediv/refpurpose")
+    name = plain(n) if n is not None else (c.get("id") or "")
+    return f"- **{name}**" + (f" — {plain(p)}" if p is not None else "")
+
 def section_blocks(el, level):
-    out = []
+    out, children = [], []
     for c in el:
         if not isinstance(c.tag, str) or c.tag in SKIP: continue
+        if c.tag == "refentry":
+            children.append(refentry_pointer(c))
+            continue
         out += sect(c, level) if c.tag in SECT else block(c)
+    if children:
+        out.append("\n".join(children))
     return out
 
 def intro_blocks(el):
