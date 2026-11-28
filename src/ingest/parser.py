@@ -115,6 +115,8 @@ def inline_el(c, code=False):
         fn = IDS.get(c.get("linkend"))
         return f" (footnote: {norm(' '.join(mixed(fn)))})" if fn is not None else ""
     if code: return inline(c, True)
+    if t == "returnvalue" and c.xpath("ancestor::entry"):
+        return "→ " + code_span(inline(c, True))
     if t in CODE: return code_span(inline(c, True))
     if t == "replaceable": return "*" + norm(inline(c, True)) + "*"
     if t == "emphasis":
