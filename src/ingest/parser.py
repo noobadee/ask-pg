@@ -351,9 +351,10 @@ def classify(uid, anc_ids):
     chain = anc_ids + [uid]
     top, sub = chain[0], (chain[1] if len(chain) > 1 else None)
     if any(i == "release" or i.startswith("release-") for i in chain): return "release_notes"
+    if top == "biblio": return "bibliography"
     if top == "reference":
-        return {"sql-commands": "sql_command", "reference-client": "client_app",
-                "reference-server": "server_app"}.get(sub, "reference_other")
+        if sub is None: return "intro"
+        return {...}.get(sub, "reference_other")   # keep your existing dict
     if top == "appendixes": return APPX.get(sub, "appendix_misc")
     return PARTS.get(top, "guide")
 
