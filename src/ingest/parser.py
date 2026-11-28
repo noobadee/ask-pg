@@ -8,7 +8,7 @@ from lxml import etree
 CODE = {"literal", "command", "function", "type", "varname", "option", "parameter",
         "structfield", "structname", "filename", "application", "envar", "token",
         "symbol", "classname", "returnvalue", "systemitem", "userinput",
-        "computeroutput", "prompt", "constant"}
+        "computeroutput", "prompt", "constant", "sgmltag"}
 PASS = {"acronym", "productname", "phrase", "abbrev", "citetitle", "glossterm", "firstname",
         "surname", "email", "date", "year", "holder", "publishername", "pubdate", "isbn",
         "edition", "address", "author", "corpauthor", "title", "secondary", "tertiary",
