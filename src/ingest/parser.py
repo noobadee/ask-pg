@@ -341,6 +341,22 @@ def intro_blocks(el):
         out += section_blocks(c, 2) if c.tag == "partintro" else (sect(c, 2) if c.tag in SECT else block(c))
     return out
 
+APPX = {"contrib": "contrib", "contrib-prog": "contrib", "features": "sql_conformance",
+        "datetime-appendix": "datetime", "appendix-obsolete": "obsolete"}
+PARTS = {"tutorial": "tutorial", "sql": "sql_language", "admin": "admin",
+         "client-interfaces": "client_interface", "server-programming": "server_programming",
+         "internals": "internals", "preface": "intro"}
+
+def classify(uid, anc_ids):
+    chain = anc_ids + [uid]
+    top, sub = chain[0], (chain[1] if len(chain) > 1 else None)
+    if any(i == "release" or i.startswith("release-") for i in chain): return "release_notes"
+    if top == "reference":
+        return {"sql-commands": "sql_command", "reference-client": "client_app",
+                "reference-server": "server_app"}.get(sub, "reference_other")
+    if top == "appendixes": return APPX.get(sub, "appendix_misc")
+    return PARTS.get(top, "guide")
+
 # ---------- units ----------
 def main():
     ap = argparse.ArgumentParser()
@@ -373,7 +389,8 @@ def main():
                 "breadcrumb": " > ".join([title_of(x) for x in anc] + [title_of(el)]),
                 "parent_id": anc[-1].get("id") if anc else None,
                 "ancestor_ids": [x.get("id") for x in anc],
-                "doc_type": "release_notes" if is_rel else ("reference" if el.tag == "refentry" else "guide"),
+                "doc_type": classify(uid, [x.get("id") or "" for x in anc]),
+                "command_names": [plain(n) for n in el.findall("refnamediv/refname")] if el.tag == "refentry" else [],
                 "xrefs": sorted({r for r in REFS if r}), "n_chars": len(md), "markdown": md,
             }
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
