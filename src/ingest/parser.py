@@ -104,6 +104,11 @@ def inline_el(c, code=False):
     if t in DROP: return ""
     if t == "xref":
         REFS.append(c.get("linkend")); return xref_text(c.get("linkend"))
+    if t == "optional":
+        return "[" + norm(inline(c, code)) + "]"
+    if t == "footnoteref":
+        fn = IDS.get(c.get("linkend"))
+        return f" (footnote: {norm(' '.join(mixed(fn)))})" if fn is not None else ""
     if code: return inline(c, True)
     if t in CODE: return code_span(inline(c, True))
     if t == "replaceable": return "*" + norm(inline(c, True)) + "*"
