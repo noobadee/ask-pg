@@ -27,10 +27,14 @@ build-backend = "uv_build"
 module-root = "src"
 module-name = "app"
 
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
     "isort>=9.0.2",
+    "pytest>=9.2.0",
     "ruff>=0.17.6",
     "ty>=0.0.115",
 ]

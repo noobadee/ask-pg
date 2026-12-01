@@ -20,3 +20,4 @@ src/out/
 scripts/
 .env
 .ruff_cache/
+.pytest_cache/
