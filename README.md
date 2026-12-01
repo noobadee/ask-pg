@@ -64,3 +64,11 @@ Sort Python import statements.
 ```bash
 uv run isort <file-path-or-directory>
 ```
+
+### pytest
+
+Test modules.
+
+```bash
+uv run pytest
+```
