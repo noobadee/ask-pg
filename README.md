@@ -18,25 +18,17 @@ git clone https://github.com/noobadee/ask-pg.git
 cd ask-pg
 ```
 
-### 2. Create a virtual environment
+### 2. Initialize a virtual environment
 
 ```bash
-uv venv --python 3.12
+uv init
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 ```
 
 ### 3. Install dependencies
 
-For development:
-
 ```bash
-uv pip install -r requirements-dev.txt
-```
-
-For production only (runtime dependencies):
-
-```bash
-uv pip install -r requirements.txt
+uv sync
 ```
 
 ### 4. Configure environment variables
