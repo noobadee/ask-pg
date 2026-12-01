@@ -1,11 +1,35 @@
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
 [project]
 name = "ask-pg"
 version = "0.1.0"
+description = "A chatbot that answers questions about PostgreSQL using the official documentation as its knowledge base."
+readme = "README.md"
+authors = [
+    { name = "noobadee", email = "jjonduty@gmail.com" }
+]
 requires-python = ">=3.12"
+dependencies = [
+    "lxml>=6.2.1",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "python-dotenv>=1.2.4",
+    "torch>=2.15.0",
+    "transformers>=5.24.1",
+]
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/app", "src/ingest"]
+[project.scripts]
+ask-pg = "app:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "src"
+module-name = "app"
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "isort>=9.0.2",
+    "ruff>=0.17.6",
+]

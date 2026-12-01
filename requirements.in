@@ -1,8 +1,0 @@
-# requirements.txt (production)
-.
-transformers
-lxml
-torch
-python-dotenv
-pydantic
-pydantic-settings
