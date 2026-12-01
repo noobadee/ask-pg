@@ -38,3 +38,29 @@ cp .env.example .env
 ```
 
 Fill in the required values in `.env`.
+
+## Usage
+
+### ruff
+
+Format code.
+
+```bash
+uv run ruff format <file-path-or-directory>
+```
+
+### ty
+
+Check for type errors.
+
+```bash
+uv run ty check <file-path-or-directory>
+```
+
+### isort
+
+Sort Python import statements.
+
+```bash
+uv run isort <file-path-or-directory>
+```
