@@ -86,6 +86,7 @@ def strip_markers(text: str) -> str:
         >>> strip_markers("- <!-- id:guc-x -->**`x`**")
         '- **`x`**'
     """
+    
     kept: list[str] = []
     for line in text.split("\n"):
         cleaned = MARKER_RE.sub("", line)
@@ -134,6 +135,7 @@ def _build_block(
     kind: BlockKind, raw_lines: list[str], pending_anchor: str | None
 ) -> Block:
     """Create a Block from raw lines, resolving anchor and heading level."""
+
     inline = MARKER_RE.search(raw_lines[0])
     anchor_id = inline.group(1) if inline else pending_anchor
     level: int | None = None
