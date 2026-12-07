@@ -170,3 +170,46 @@ def _merge_small_tail(
         return [*groups[:-2], groups[-2] + groups[-1]]
 
     return groups
+
+
+def build_chunks(
+    unit: Unit, groups: list[list[Block]], counter: TokenCounter, config: PackerConfig
+) -> list[Chunk]:
+    """Turn block groups into Chunk records with metadata.
+
+    Args:
+        unit: Source unit.
+        groups: Block groups, typically from ``pack_blocks``.
+        counter: Token counter, applied to the final embedded text.
+        config: Size limits (for the oversize flag).
+
+    Returns:
+        One Chunk per non-empty group, in order.
+    """
+
+    chunks: list[Chunk] = []
+
+    for group in (g for g in groups if g):
+        body = "\n\n".join(block.text for block in group)
+        embed_text = f"{unit.breadcrumb}\n\n{body}" if unit.breadcrumb else body
+        anchor_id = group[0].anchor_id or unit.id
+        token_count = counter.count(embed_text)
+        chunks.append(
+            Chunk(
+                chunk_id=f"{unit.id}:{len(chunks):03d}",
+                unit_id=unit.id,
+                parent_id=unit.parent_id,
+                anchor_id=anchor_id,
+                url=citation_url(unit.url, anchor_id, unit.id),
+                doc_type=unit.doc_type,
+                breadcrumb=unit.breadcrumb,
+                text=body,
+                embed_text=embed_text,
+                content_hash=hashlib.sha256(embed_text.encode("utf-8")).hexdigest(),
+                token_count=token_count,
+                oversized=token_count > config.oversize_flag,
+                command_names=unit.command_names,
+            )
+        )
+
+    return chunks
