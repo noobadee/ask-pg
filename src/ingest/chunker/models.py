@@ -64,3 +64,56 @@ class Chunk:
     oversized: bool
     command_names: tuple[str, ...] = ()
     guc_name: str | None = None
+
+
+def citation_url(page_url: str, anchor_id: str, unit_id: str) -> str:
+    """Build the citation URL for an anchor.
+
+    The unit's own anchor maps to the bare page URL. GUC anchors may need
+    upper-casing on the official site (unverified); change it here only.
+
+    Args:
+        page_url: Page URL without fragment.
+        anchor_id: Anchor id of the chunk.
+        unit_id: Id of the unit the chunk belongs to.
+
+    Returns:
+        The URL to cite.
+    """
+
+    if anchor_id == unit_id:
+        return page_url
+
+    return f"{page_url}#{anchor_id}"
+
+
+def unit_from_record(record: Mapping[str, object]) -> Unit:
+    """Build a Unit from a decoded ``units.jsonl`` record.
+
+    Args:
+        record: Decoded JSON object.
+
+    Returns:
+        The corresponding Unit.
+
+    Raises:
+        ValueError: If a required field is missing.
+    """
+
+    for field in ("id", "url", "doc_type", "breadcrumb", "markdown"):
+        if field not in record:
+            raise ValueError(f"unit record is missing required field {field!r}")
+
+    parent = record.get("parent_id")
+    names = record.get("command_names")
+
+    return Unit(
+        id=str(record["id"]),
+        url=str(record["url"]),
+        doc_type=str(record["doc_type"]),
+        breadcrumb=str(record["breadcrumb"]),
+        parent_id=parent if isinstance(parent, str) else None,
+        markdown=str(record["markdown"]),
+        title=str(record.get("title", "")),
+        command_names=tuple(str(n) for n in names) if isinstance(names, list) else (),
+    )
