@@ -76,3 +76,54 @@ def inherit_anchors(blocks: list[Block]) -> list[Block]:
             result.append(replace(block, anchor_id=current))
 
     return result
+
+
+def pack_blocks(
+    blocks: list[Block], counter: TokenCounter, config: PackerConfig
+) -> list[list[Block]]: ...
+
+
+def _should_flush(
+    current_tokens: int, tokens: int, block: Block, config: PackerConfig
+) -> bool:
+    """Decide whether ``block`` should start a new group."""
+
+    if current_tokens + tokens > config.soft_max:
+        return True
+    if current_tokens < config.target_min:
+        return False
+
+    return block.kind == "heading" or current_tokens + tokens > config.target_max
+
+
+def _split_trailing_keep_with_next(
+    group: list[_SizedBlock],
+) -> tuple[list[_SizedBlock], list[_SizedBlock]]:
+    """Split off trailing headings and captions that must stay with what follows."""
+
+    cut = len(group)
+
+    while cut > 0 and group[cut - 1][0].kind in KEEP_WITH_NEXT_KINDS:
+        cut -= 1
+
+    return group[:cut], group[cut:]
+
+
+def _merge_small_tail(
+    groups: list[list[_SizedBlock]], config: PackerConfig
+) -> list[list[_SizedBlock]]:
+    """Merge an undersized last group into its predecessor when it fits."""
+
+    if len(groups) < 2:
+        return groups
+
+    last_tokens = sum(size for _, size in groups[-1])
+    previous_tokens = sum(size for _, size in groups[-2])
+
+    if (
+        last_tokens < config.target_min
+        and previous_tokens + last_tokens <= config.soft_max
+    ):
+        return [*groups[:-2], groups[-2] + groups[-1]]
+
+    return groups
