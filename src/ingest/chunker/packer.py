@@ -80,7 +80,50 @@ def inherit_anchors(blocks: list[Block]) -> list[Block]:
 
 def pack_blocks(
     blocks: list[Block], counter: TokenCounter, config: PackerConfig
-) -> list[list[Block]]: ...
+) -> list[list[Block]]:
+    """Group consecutive blocks into chunk-sized groups.
+
+    Rules, in order of precedence:
+
+    1. Adding a block never pushes a non-empty group past ``soft_max``.
+    2. Once a group has ``target_min`` tokens, a heading or a block that
+       would pass ``target_max`` starts a new group.
+    3. A heading or table caption is never left at the end of a group; it
+       moves to the next group.
+    4. A last group below ``target_min`` is merged into the previous one if
+       the result fits in ``soft_max``.
+
+    Args:
+        blocks: Blocks in document order.
+        counter: Token counter.
+        config: Size limits.
+
+    Returns:
+        Groups of blocks, in order, covering every input block exactly once.
+    """
+
+    groups: list[list[_SizedBlock]] = []
+    current: list[_SizedBlock] = []
+    current_tokens = 0
+
+    for block in blocks:
+        tokens = counter.count(block.text)
+
+        if current and _should_flush(current_tokens, tokens, block, config):
+            kept, carried = _split_trailing_keep_with_next(current)
+            if kept:
+                groups.append(kept)
+                current = carried
+                current_tokens = sum(size for _, size in current)
+        current.append((block, tokens))
+        current_tokens += tokens
+
+    if current:
+        groups.append(current)
+
+    return [
+        [block for block, _ in group] for group in _merge_small_tail(groups, config)
+    ]
 
 
 def _should_flush(
