@@ -16,3 +16,11 @@ class TokenCounter(Protocol):
     def count(self, text: str) -> int:
         """Return the number of tokens in ``text``."""
         ...
+
+
+class WhitespaceTokenCounter:
+    """Count whitespace-separated words. Fast and deterministic, for tests."""
+
+    def count(self, text: str) -> int:
+        """Return the number of whitespace-separated words in ``text``."""
+        return len(text.split())
