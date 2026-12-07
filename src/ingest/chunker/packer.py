@@ -213,3 +213,20 @@ def build_chunks(
         )
 
     return chunks
+
+
+def chunk_unit(unit: Unit, counter: TokenCounter, config: PackerConfig) -> list[Chunk]:
+    """Chunk one unit with the default size-based strategy.
+
+    Args:
+        unit: Unit to chunk.
+        counter: Token counter.
+        config: Size limits.
+
+    Returns:
+        The unit's chunks.
+    """
+
+    blocks = inherit_anchors(parse_blocks(unit.markdown))
+
+    return build_chunks(unit, pack_blocks(blocks, counter, config), counter, config)
