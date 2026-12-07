@@ -3,6 +3,7 @@
 import logging
 
 import pytest
+
 from ingest.chunker.segmenter import Block, parse_blocks, strip_markers
 
 GUC_PAGE = """\
