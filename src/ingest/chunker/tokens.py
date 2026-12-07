@@ -41,3 +41,42 @@ class _Encoder(Protocol):
     def encode(self, sequence: str, *, add_special_tokens: bool = True) -> _Encoding:
         """Encode text into tokens."""
         ...
+
+
+class QwenTokenCounter:
+    """Count tokens with the Qwen3-Embedding tokenizer.
+
+    Special tokens are excluded; the model adds one end-of-text token at
+    embedding time, which is negligible for chunk sizing.
+    """
+
+    def __init__(self, tokenizer: _Encoder) -> None:
+        """Wrap an already-loaded tokenizer.
+
+        Args:
+            tokenizer: Object with a ``tokenizers.Tokenizer``-style ``encode``.
+        """
+        self._tokenizer = tokenizer
+
+    @classmethod
+    def from_pretrained(
+        cls, identifier: str = DEFAULT_QWEN_MODEL
+    ) -> "QwenTokenCounter":
+        """Load the tokenizer by hub name or local ``tokenizer.json`` path.
+
+        Args:
+            identifier: Hugging Face model id.
+
+        Returns:
+            A counter backed by that tokenizer.
+
+        Raises:
+            ImportError: If the ``tokenizers`` package is not installed.
+        """
+        from tokenizers import Tokenizer
+
+        return cls(Tokenizer.from_pretrained(identifier))
+
+    def count(self, text: str) -> int:
+        """Return the number of Qwen tokens in ``text``."""
+        return len(self._tokenizer.encode(text, add_special_tokens=False).ids)
