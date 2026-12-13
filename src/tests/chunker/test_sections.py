@@ -69,3 +69,11 @@ def test_default_path_labels_a_chunk_that_starts_mid_section() -> None:
     assert len(chunks) >= 2
     assert chunks[0].embed_text.startswith("Reference > x\n\n# x")
     assert chunks[1].embed_text.startswith("Reference > x > Options\n\n- **`opt")
+
+
+def test_label_groups_starts_from_an_initial_trail() -> None:
+    groups = [[para(3)], [heading("Notes", 2), para(3)], [para(3)]]
+
+    labels = label_groups(groups, initial=[(2, "Memory")])
+
+    assert labels == ["Memory", "Memory", "Notes"]
