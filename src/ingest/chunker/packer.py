@@ -10,6 +10,7 @@ import hashlib
 from dataclasses import dataclass, replace
 
 from ingest.chunker.models import Chunk, ChunkSpec, Unit, citation_url
+from ingest.chunker.sections import label_groups
 from ingest.chunker.segmenter import Block, parse_blocks
 from ingest.chunker.tables import split_oversized_tables
 from ingest.chunker.tokens import TokenCounter
@@ -105,8 +106,8 @@ def pack_blocks(
 
     groups: list[list[_SizedBlock]] = []
     current: list[_SizedBlock] = []
-    current_tokens = 0
 
+    current_tokens = 0
     for block in blocks:
         tokens = counter.count(block.text)
 
@@ -195,6 +196,7 @@ def build_chunks(
     """
 
     chunks: list[Chunk] = []
+
     for spec in (s for s in specs if s.blocks):
         body = "\n\n".join(block.text for block in spec.blocks)
         head = " > ".join(part for part in (unit.breadcrumb, spec.section) if part)
@@ -256,12 +258,17 @@ def default_specs(
         config: Size limits.
 
     Returns:
-        One spec per packed group.
+        One spec per packed group, each labelled with the heading trail in
+        force where the group starts.
     """
 
     groups = pack_blocks(inherit_anchors(blocks), counter, config)
+    labels = label_groups(groups)
 
-    return [ChunkSpec(tuple(group)) for group in groups]
+    return [
+        ChunkSpec(tuple(group), section=label)
+        for group, label in zip(groups, labels, strict=True)
+    ]
 
 
 def chunk_unit(unit: Unit, counter: TokenCounter, config: PackerConfig) -> list[Chunk]:
