@@ -9,7 +9,7 @@ enough.
 import hashlib
 from dataclasses import dataclass, replace
 
-from ingest.chunker.models import Chunk, Unit, citation_url
+from ingest.chunker.models import Chunk, ChunkSpec, Unit, citation_url
 from ingest.chunker.segmenter import Block, parse_blocks
 from ingest.chunker.tables import split_oversized_tables
 from ingest.chunker.tokens import TokenCounter
@@ -109,12 +109,15 @@ def pack_blocks(
 
     for block in blocks:
         tokens = counter.count(block.text)
+
         if current and _should_flush(current_tokens, tokens, block, config):
             kept, carried = _split_trailing_keep_with_next(current)
+
             if kept:
                 groups.append(kept)
                 current = carried
                 current_tokens = sum(size for _, size in current)
+
         current.append((block, tokens))
         current_tokens += tokens
 
@@ -174,26 +177,29 @@ def _merge_small_tail(
 
 
 def build_chunks(
-    unit: Unit, groups: list[list[Block]], counter: TokenCounter, config: PackerConfig
+    unit: Unit, specs: list[ChunkSpec], counter: TokenCounter, config: PackerConfig
 ) -> list[Chunk]:
-    """Turn block groups into Chunk records with metadata.
+    """Turn chunk specs into Chunk records with metadata.
+
+    The embedded text is the breadcrumb (plus the spec's section, if any)
+    followed by the body.
 
     Args:
         unit: Source unit.
-        groups: Block groups, typically from ``pack_blocks``.
+        specs: Planned chunks, in document order.
         counter: Token counter, applied to the final embedded text.
         config: Size limits (for the oversize flag).
 
     Returns:
-        One Chunk per non-empty group, in order.
+        One Chunk per spec that has blocks, in order.
     """
 
     chunks: list[Chunk] = []
-
-    for group in (g for g in groups if g):
-        body = "\n\n".join(block.text for block in group)
-        embed_text = f"{unit.breadcrumb}\n\n{body}" if unit.breadcrumb else body
-        anchor_id = group[0].anchor_id or unit.id
+    for spec in (s for s in specs if s.blocks):
+        body = "\n\n".join(block.text for block in spec.blocks)
+        head = " > ".join(part for part in (unit.breadcrumb, spec.section) if part)
+        embed_text = f"{head}\n\n{body}" if head else body
+        anchor_id = spec.blocks[0].anchor_id or unit.id
         token_count = counter.count(embed_text)
         chunks.append(
             Chunk(
@@ -210,10 +216,52 @@ def build_chunks(
                 token_count=token_count,
                 oversized=token_count > config.oversize_flag,
                 command_names=unit.command_names,
+                guc_name=spec.guc_name,
             )
         )
 
     return chunks
+
+
+def prepare_blocks(
+    markdown: str, counter: TokenCounter, config: PackerConfig
+) -> list[Block]:
+    """Segment a unit's markdown and split oversized tables.
+
+    Anchors are not inherited yet, so strategies can still tell which
+    blocks carry their own marker.
+
+    Args:
+        markdown: Unit markdown.
+        counter: Token counter.
+        config: Size limits.
+
+    Returns:
+        Blocks ready for a chunking strategy.
+    """
+
+    return split_oversized_tables(
+        parse_blocks(markdown), counter, config.soft_max, config.target_max
+    )
+
+
+def default_specs(
+    blocks: list[Block], counter: TokenCounter, config: PackerConfig
+) -> list[ChunkSpec]:
+    """Plan chunks with the default size-based strategy.
+
+    Args:
+        blocks: Blocks from ``prepare_blocks``.
+        counter: Token counter.
+        config: Size limits.
+
+    Returns:
+        One spec per packed group.
+    """
+
+    groups = pack_blocks(inherit_anchors(blocks), counter, config)
+
+    return [ChunkSpec(tuple(group)) for group in groups]
 
 
 def chunk_unit(unit: Unit, counter: TokenCounter, config: PackerConfig) -> list[Chunk]:
@@ -231,9 +279,6 @@ def chunk_unit(unit: Unit, counter: TokenCounter, config: PackerConfig) -> list[
         The unit's chunks.
     """
 
-    blocks = split_oversized_tables(
-        parse_blocks(unit.markdown), counter, config.soft_max, config.target_max
-    )
-    blocks = inherit_anchors(blocks)
+    blocks = prepare_blocks(unit.markdown, counter, config)
 
-    return build_chunks(unit, pack_blocks(blocks, counter, config), counter, config)
+    return build_chunks(unit, default_specs(blocks, counter, config), counter, config)
