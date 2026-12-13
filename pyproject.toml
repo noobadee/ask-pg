@@ -26,7 +26,7 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = "src"
-module-name = "app"
+module-name = ["app", "ingest"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
