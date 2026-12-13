@@ -15,7 +15,7 @@ import re
 
 from ingest.chunker.models import ChunkSpec
 from ingest.chunker.packer import PackerConfig, inherit_anchors, pack_blocks
-from ingest.chunker.sections import Trail, section_label, update_trail
+from ingest.chunker.sections import Trail, label_groups, section_label, update_trail
 from ingest.chunker.segmenter import Block
 from ingest.chunker.tokens import TokenCounter
 
@@ -94,10 +94,11 @@ def guc_specs(
     specs: list[ChunkSpec] = []
     run: list[Block] = []
     trail: Trail = []
+    run_trail: Trail = []
 
     for block, is_entry in zip(inherit_anchors(blocks), entry_flags, strict=True):
         if is_entry:
-            specs.extend(_pack_run(run, counter, config))
+            specs.extend(_pack_run(run, run_trail, counter, config))
             run = []
             specs.append(
                 ChunkSpec(
@@ -106,20 +107,33 @@ def guc_specs(
             )
             continue
 
+        if not run:
+            run_trail = trail
+
         if block.kind == "heading":
             trail = update_trail(trail, block)
 
         run.append(block)
 
-    specs.extend(_pack_run(run, counter, config))
+    specs.extend(_pack_run(run, run_trail, counter, config))
 
     return specs
 
 
 def _pack_run(
-    run: list[Block], counter: TokenCounter, config: PackerConfig
+    run: list[Block], run_trail: Trail, counter: TokenCounter, config: PackerConfig
 ) -> list[ChunkSpec]:
-    """Pack a run of non-entry blocks, dropping its trailing headings."""
+    """Pack a run of non-entry blocks, dropping its trailing headings.
+
+    Args:
+        run: Consecutive non-entry blocks.
+        run_trail: Heading trail in force before the run's first block.
+        counter: Token counter.
+        config: Size limits.
+
+    Returns:
+        Specs for the run, each labelled with its section.
+    """
 
     end = len(run)
 
@@ -129,6 +143,10 @@ def _pack_run(
     if end == 0:
         return []
 
+    groups = pack_blocks(run[:end], counter, config)
+    labels = label_groups(groups, run_trail)
+
     return [
-        ChunkSpec(tuple(group)) for group in pack_blocks(run[:end], counter, config)
+        ChunkSpec(tuple(group), section=label)
+        for group, label in zip(groups, labels, strict=True)
     ]
