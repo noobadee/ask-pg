@@ -215,3 +215,32 @@ def test_guc_specs_reflect_blocks_from_prepare_blocks() -> None:
         "temp_file_limit",
     ]
     assert [s.section for s in specs] == ["Memory", "Memory", "Disk"]
+
+
+def test_prose_between_entries_keeps_the_section_label() -> None:
+    markdown = (
+        "# Page\n\n## Memory\n\n- <!-- id:guc-a -->**`a` (`integer`)**\n\n  About a.\n\n"
+        "Smaller values of a reduce extra I/O.\n"
+    )
+
+    chunks = chunks_for(markdown)
+
+    assert [c.guc_name for c in chunks] == ["a", None]
+    assert chunks[1].text == "Smaller values of a reduce extra I/O."
+    assert chunks[1].embed_text.startswith(
+        "Server Administration > Resource Consumption > Memory"
+    )
+
+
+def test_run_that_contains_its_own_heading_extends_the_label() -> None:
+    markdown = (
+        "# Page\n\n## Memory\n\n- <!-- id:guc-a -->**`a`**\n\n  About a.\n\n"
+        "### Tuning\n\nSome tuning advice for these settings.\n"
+    )
+
+    chunks = chunks_for(markdown)
+
+    assert chunks[1].text.startswith("### Tuning")
+    assert chunks[1].embed_text.startswith(
+        "Server Administration > Resource Consumption > Memory"
+    )
