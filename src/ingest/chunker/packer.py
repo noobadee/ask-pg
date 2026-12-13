@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 
 from ingest.chunker.models import Chunk, Unit, citation_url
 from ingest.chunker.segmenter import Block, parse_blocks
+from ingest.chunker.tables import split_oversized_tables
 from ingest.chunker.tokens import TokenCounter
 
 KEEP_WITH_NEXT_KINDS: frozenset[str] = frozenset({"heading", "table_caption"})
@@ -108,7 +109,6 @@ def pack_blocks(
 
     for block in blocks:
         tokens = counter.count(block.text)
-
         if current and _should_flush(current_tokens, tokens, block, config):
             kept, carried = _split_trailing_keep_with_next(current)
             if kept:
@@ -133,6 +133,7 @@ def _should_flush(
 
     if current_tokens + tokens > config.soft_max:
         return True
+
     if current_tokens < config.target_min:
         return False
 
@@ -218,6 +219,9 @@ def build_chunks(
 def chunk_unit(unit: Unit, counter: TokenCounter, config: PackerConfig) -> list[Chunk]:
     """Chunk one unit with the default size-based strategy.
 
+    Tables larger than ``config.soft_max`` are first split into
+    self-contained parts of about ``config.target_max`` tokens.
+
     Args:
         unit: Unit to chunk.
         counter: Token counter.
@@ -227,6 +231,9 @@ def chunk_unit(unit: Unit, counter: TokenCounter, config: PackerConfig) -> list[
         The unit's chunks.
     """
 
-    blocks = inherit_anchors(parse_blocks(unit.markdown))
+    blocks = split_oversized_tables(
+        parse_blocks(unit.markdown), counter, config.soft_max, config.target_max
+    )
+    blocks = inherit_anchors(blocks)
 
     return build_chunks(unit, pack_blocks(blocks, counter, config), counter, config)
