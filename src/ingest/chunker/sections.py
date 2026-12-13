@@ -42,20 +42,23 @@ def section_label(trail: Trail) -> str:
     return " > ".join(title for _, title in trail)
 
 
-def label_groups(groups: list[list[Block]]) -> list[str]:
+def label_groups(groups: list[list[Block]], initial: Trail | None = None) -> list[str]:
     """Compute the section label in force at the start of each group.
 
     The label of a group is the heading trail *before* its first block, so
     a group that starts with a heading does not repeat that heading.
 
     Args:
-        groups: Consecutive block groups covering a unit in order.
+        groups: Consecutive block groups covering a unit (or a part of it)
+            in order.
+        initial: Trail in force before the first group, for groups that
+            cover only part of a unit.
 
     Returns:
         One label per group (empty string when no sub-section applies).
     """
 
-    trail: Trail = []
+    trail: Trail = list(initial) if initial else []
     labels: list[str] = []
 
     for group in groups:
