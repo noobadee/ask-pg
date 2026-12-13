@@ -3,6 +3,8 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from ingest.chunker.segmenter import Block
+
 
 @dataclass(frozen=True, slots=True)
 class Unit:
@@ -27,6 +29,22 @@ class Unit:
     markdown: str
     title: str = ""
     command_names: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ChunkSpec:
+    """A planned chunk: the blocks it contains plus strategy metadata.
+
+    Attributes:
+        blocks: Blocks that make up the chunk body, in document order.
+        guc_name: Configuration parameter name, for GUC entry chunks.
+        section: Heading trail below the unit title (for example
+            ``Memory``), added to the breadcrumb of the embedded text.
+    """
+
+    blocks: tuple[Block, ...]
+    guc_name: str | None = None
+    section: str = ""
 
 
 @dataclass(frozen=True, slots=True)
