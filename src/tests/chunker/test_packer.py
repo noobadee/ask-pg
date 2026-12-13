@@ -2,7 +2,7 @@
 
 import pytest
 
-from ingest.chunker.models import Unit
+from ingest.chunker.models import ChunkSpec, Unit
 from ingest.chunker.packer import (
     PackerConfig,
     build_chunks,
@@ -30,6 +30,11 @@ def para(count: int, anchor: str | None = None) -> Block:
 def heading(title: str = "H", level: int = 2, anchor: str | None = None) -> Block:
     """Build a one-token heading block."""
     return Block("heading", f"{'#' * level} {title}", anchor, level)
+
+
+def specs(groups: list[list[Block]]) -> list[ChunkSpec]:
+    """Wrap block groups as plain chunk specs."""
+    return [ChunkSpec(tuple(group)) for group in groups]
 
 
 def make_unit(markdown: str = "", breadcrumb: str = "Guide > Page") -> Unit:
@@ -176,7 +181,9 @@ def test_inherit_anchors_fills_gaps_from_previous_anchor() -> None:
 def test_build_chunks_prepends_breadcrumb_and_keeps_body_clean() -> None:
     unit = make_unit()
 
-    chunks = build_chunks(unit, [[heading("T", 1, "page"), para(3)]], COUNTER, SMALL)
+    chunks = build_chunks(
+        unit, specs([[heading("T", 1, "page"), para(3)]]), COUNTER, SMALL
+    )
 
     assert chunks[0].embed_text == "Guide > Page\n\n# T\n\nw w w"
     assert chunks[0].text == "# T\n\nw w w"
@@ -184,7 +191,7 @@ def test_build_chunks_prepends_breadcrumb_and_keeps_body_clean() -> None:
 
 
 def test_build_chunks_without_breadcrumb_embeds_body_only() -> None:
-    chunks = build_chunks(make_unit(breadcrumb=""), [[para(2)]], COUNTER, SMALL)
+    chunks = build_chunks(make_unit(breadcrumb=""), specs([[para(2)]]), COUNTER, SMALL)
 
     assert chunks[0].embed_text == "w w"
 
@@ -193,7 +200,7 @@ def test_build_chunks_url_uses_fragment_unless_anchor_is_the_unit() -> None:
     unit = make_unit()
 
     chunks = build_chunks(
-        unit, [[para(2, "page")], [para(2, "guc-x")], [para(2)]], COUNTER, SMALL
+        unit, specs([[para(2, "page")], [para(2, "guc-x")], [para(2)]]), COUNTER, SMALL
     )
 
     assert chunks[0].url == "https://example.org/docs/page.html"
@@ -204,7 +211,7 @@ def test_build_chunks_url_uses_fragment_unless_anchor_is_the_unit() -> None:
 def test_build_chunks_ids_hash_and_metadata() -> None:
     unit = make_unit()
 
-    chunks = build_chunks(unit, [[para(2)], [para(3)]], COUNTER, SMALL)
+    chunks = build_chunks(unit, specs([[para(2)], [para(3)]]), COUNTER, SMALL)
 
     assert [c.chunk_id for c in chunks] == ["page:000", "page:001"]
     assert chunks[0].content_hash != chunks[1].content_hash
@@ -216,14 +223,14 @@ def test_build_chunks_ids_hash_and_metadata() -> None:
 def test_build_chunks_hash_is_stable_for_same_text() -> None:
     unit = make_unit()
 
-    first = build_chunks(unit, [[para(2)]], COUNTER, SMALL)
-    second = build_chunks(unit, [[para(2)]], COUNTER, SMALL)
+    first = build_chunks(unit, specs([[para(2)]]), COUNTER, SMALL)
+    second = build_chunks(unit, specs([[para(2)]]), COUNTER, SMALL)
 
     assert first[0].content_hash == second[0].content_hash
 
 
 def test_build_chunks_flags_oversized_and_skips_empty_groups() -> None:
-    chunks = build_chunks(make_unit(), [[], [para(100)]], COUNTER, SMALL)
+    chunks = build_chunks(make_unit(), specs([[], [para(100)]]), COUNTER, SMALL)
 
     assert len(chunks) == 1
     assert chunks[0].oversized is True
@@ -242,3 +249,21 @@ def test_chunk_unit_end_to_end_from_markdown() -> None:
     assert [c.anchor_id for c in chunks] == ["page", "page-sec"]
     assert all("<!--" not in c.embed_text for c in chunks)
     assert chunks[1].url.endswith("#page-sec")
+
+
+def test_build_chunks_adds_section_to_embedded_text_and_keeps_guc_name() -> None:
+    spec = ChunkSpec((para(3, "guc-x"),), guc_name="x", section="Memory")
+
+    chunks = build_chunks(make_unit(), [spec], COUNTER, SMALL)
+
+    assert chunks[0].embed_text == "Guide > Page > Memory\n\nw w w"
+    assert chunks[0].text == "w w w"
+    assert chunks[0].guc_name == "x"
+
+
+def test_build_chunks_section_without_breadcrumb_is_used_alone() -> None:
+    spec = ChunkSpec((para(2),), section="Memory")
+
+    chunks = build_chunks(make_unit(breadcrumb=""), [spec], COUNTER, SMALL)
+
+    assert chunks[0].embed_text == "Memory\n\nw w"
