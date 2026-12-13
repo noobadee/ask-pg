@@ -15,13 +15,12 @@ import re
 
 from ingest.chunker.models import ChunkSpec
 from ingest.chunker.packer import PackerConfig, inherit_anchors, pack_blocks
+from ingest.chunker.sections import Trail, section_label, update_trail
 from ingest.chunker.segmenter import Block
 from ingest.chunker.tokens import TokenCounter
 
 GUC_ANCHOR_PREFIX = "guc-"
 GUC_NAME_RE = re.compile(r"^[-*+]\s+\*\*`([^`]+)`")
-
-_Trail = list[tuple[int, str]]
 
 
 def is_guc_entry(block: Block) -> bool:
@@ -94,7 +93,7 @@ def guc_specs(
     entry_flags = [is_guc_entry(block) for block in blocks]
     specs: list[ChunkSpec] = []
     run: list[Block] = []
-    trail: _Trail = []
+    trail: Trail = []
 
     for block, is_entry in zip(inherit_anchors(blocks), entry_flags, strict=True):
         if is_entry:
@@ -102,13 +101,13 @@ def guc_specs(
             run = []
             specs.append(
                 ChunkSpec(
-                    (block,), guc_name=guc_name(block), section=_section_label(trail)
+                    (block,), guc_name=guc_name(block), section=section_label(trail)
                 )
             )
             continue
 
         if block.kind == "heading":
-            trail = _update_trail(trail, block)
+            trail = update_trail(trail, block)
 
         run.append(block)
 
@@ -133,26 +132,3 @@ def _pack_run(
     return [
         ChunkSpec(tuple(group)) for group in pack_blocks(run[:end], counter, config)
     ]
-
-
-def _update_trail(trail: _Trail, heading: Block) -> _Trail:
-    """Return the heading trail after passing ``heading``.
-
-    Level 1 (the page title) resets the trail; it is already in the
-    breadcrumb. A heading replaces any heading of the same or deeper level.
-    """
-
-    level = heading.level or 0
-
-    if level < 2:
-        return []
-
-    kept = [(depth, title) for depth, title in trail if depth < level]
-
-    return [*kept, (level, heading.text.lstrip("#").strip())]
-
-
-def _section_label(trail: _Trail) -> str:
-    """Join the trail titles into one label."""
-
-    return " > ".join(title for _, title in trail)
