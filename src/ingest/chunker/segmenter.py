@@ -86,7 +86,7 @@ def strip_markers(text: str) -> str:
         >>> strip_markers("- <!-- id:guc-x -->**`x`**")
         '- **`x`**'
     """
-    
+
     kept: list[str] = []
     for line in text.split("\n"):
         cleaned = MARKER_RE.sub("", line)
