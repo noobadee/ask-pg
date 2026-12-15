@@ -15,21 +15,45 @@ class EmbedItem:
         chunk_id: Stable chunk identifier, ``<unit_id>:<NNN>``.
         text: The exact string to embed (the chunk's ``embed_text``).
         token_count: Qwen token count of ``text`` as recorded by the chunker.
+        content_hash: SHA-256 of ``text`` as recorded by the chunker; the cache key.
     """
 
     chunk_id: str
     text: str
     token_count: int
+    content_hash: str
 
 
-def load_items(path: Path) -> list[EmbedItem]:
+def _is_selected(
+    record: dict[str, object],
+    doc_types: frozenset[str] | None,
+    exclude_doc_types: frozenset[str] | None,
+    unit_ids: frozenset[str] | None,
+) -> bool:
+    """Decide whether a chunk record passes the load-time filters."""
+    if doc_types is not None and record["doc_type"] not in doc_types:
+        return False
+    if exclude_doc_types is not None and record["doc_type"] in exclude_doc_types:
+        return False
+    return unit_ids is None or record["unit_id"] in unit_ids
+
+
+def load_items(
+    path: Path,
+    doc_types: frozenset[str] | None = None,
+    exclude_doc_types: frozenset[str] | None = None,
+    unit_ids: frozenset[str] | None = None,
+) -> list[EmbedItem]:
     """Load embedding inputs from a ``chunks.jsonl`` file.
 
     Args:
         path: Path to the JSON Lines file written by the chunker.
+        doc_types: If given, keep only chunks whose ``doc_type`` is in this set.
+        exclude_doc_types: If given, drop chunks whose ``doc_type`` is in this set.
+        unit_ids: If given, keep only chunks whose ``unit_id`` is in this set.
 
     Returns:
-        One ``EmbedItem`` per non-empty line, in file order.
+        One ``EmbedItem`` per selected line, in file order.
 
     Raises:
         ValueError: If a line is not valid JSON or lacks a required field.
@@ -42,11 +66,14 @@ def load_items(path: Path) -> list[EmbedItem]:
                 continue
             try:
                 record = json.loads(line)
+                if not _is_selected(record, doc_types, exclude_doc_types, unit_ids):
+                    continue
                 items.append(
                     EmbedItem(
                         chunk_id=record["chunk_id"],
                         text=record["embed_text"],
                         token_count=record["token_count"],
+                        content_hash=record["content_hash"],
                     )
                 )
             except json.JSONDecodeError as exc:
