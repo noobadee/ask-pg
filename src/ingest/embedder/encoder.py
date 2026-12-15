@@ -1,4 +1,4 @@
-"""Document encoder for Qwen3-Embedding running locally with transformers."""
+"""Document and query encoder for Qwen3-Embedding running locally with transformers."""
 
 from __future__ import annotations
 
@@ -7,13 +7,14 @@ import torch
 from transformers import AutoModel, AutoTokenizer, PreTrainedTokenizerBase
 
 from ingest.embedder.pooling import pool_and_normalize
+from ingest.embedder.queries import DEFAULT_TASK, format_query
 from ingest.embedder.store import EmbeddingSettings
 
 DTYPES = {"float32": torch.float32, "bfloat16": torch.bfloat16}
 
 
 class QwenEncoder:
-    """Qwen3-Embedding document encoder: left padding, last-token pooling, L2 norm."""
+    """Qwen3-Embedding encoder: left padding, last-token pooling, L2 normalization."""
 
     def __init__(
         self,
@@ -58,14 +59,35 @@ class QwenEncoder:
         return cls(tokenizer, model, settings.max_length)
 
     def encode_documents(self, texts: list[str]) -> np.ndarray:
-        """Embed documents.
+        """Embed documents. No instruction prefix is added.
 
         Args:
-            texts: Texts to embed, without any instruction prefix.
+            texts: Texts to embed.
 
         Returns:
             Float32 array of shape ``(len(texts), hidden_size)`` with unit-norm rows.
         """
+        return self._embed(texts)
+
+    def encode_queries(
+        self, queries: list[str], task: str = DEFAULT_TASK
+    ) -> np.ndarray:
+        """Embed queries with the model's instruction prefix.
+
+        Args:
+            queries: Raw user queries.
+            task: One-sentence task description placed in the instruction.
+
+        Returns:
+            Float32 array of shape ``(len(queries), hidden_size)`` with unit-norm rows.
+
+        Raises:
+            ValueError: If any query is empty.
+        """
+        return self._embed([format_query(query, task) for query in queries])
+
+    def _embed(self, texts: list[str]) -> np.ndarray:
+        """Tokenize, run the model, pool and normalize."""
         encoded = self._tokenizer(
             texts,
             padding=True,
