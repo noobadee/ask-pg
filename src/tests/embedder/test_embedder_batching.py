@@ -16,7 +16,9 @@ def make_items(token_counts: list[int]) -> list[EmbedItem]:
     ]
 
 
-def chunk_record(chunk_id: str, doc_type: str = "admin", unit_id: str = "u") -> dict[str, object]:
+def chunk_record(
+    chunk_id: str, doc_type: str = "admin", unit_id: str = "u"
+) -> dict[str, object]:
     """Build a minimal chunk record as written by the chunker."""
     return {
         "chunk_id": chunk_id,
@@ -35,7 +37,11 @@ def write_jsonl(path: Path, lines: list[str]) -> None:
 
 def test_load_items_reads_required_fields(tmp_path: Path) -> None:
     path = tmp_path / "chunks.jsonl"
-    record = chunk_record("a:000") | {"embed_text": "hello", "token_count": 3, "extra": 1}
+    record = chunk_record("a:000") | {
+        "embed_text": "hello",
+        "token_count": 3,
+        "extra": 1,
+    }
     write_jsonl(path, [json.dumps(record), ""])
 
     items = load_items(path)
@@ -71,7 +77,9 @@ def test_load_items_reports_invalid_json_with_line_number(tmp_path: Path) -> Non
 
 def test_load_items_reports_missing_field(tmp_path: Path) -> None:
     path = tmp_path / "chunks.jsonl"
-    write_jsonl(path, [json.dumps({"chunk_id": "a:000", "doc_type": "admin", "unit_id": "a"})])
+    write_jsonl(
+        path, [json.dumps({"chunk_id": "a:000", "doc_type": "admin", "unit_id": "a"})]
+    )
 
     with pytest.raises(ValueError, match="missing field"):
         load_items(path)
@@ -124,7 +132,10 @@ def test_build_batches_sorts_ascending_and_keeps_oversized_item_alone() -> None:
 
     batches = build_batches(items, max_batch_tokens=1000)
 
-    assert [[item.token_count for item in batch] for batch in batches] == [[10, 20], [5000]]
+    assert [[item.token_count for item in batch] for batch in batches] == [
+        [10, 20],
+        [5000],
+    ]
 
 
 def test_build_batches_empty_input_gives_no_batches() -> None:
