@@ -1,1 +1,1 @@
-"""Chunking for the PostgreSQL documentation RAG pipeline."""
+"""Chunking stage for the PostgreSQL documentation RAG pipeline."""
