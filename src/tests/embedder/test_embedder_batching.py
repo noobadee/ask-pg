@@ -11,9 +11,21 @@ from ingest.embedder.batching import EmbedItem, build_batches, load_items, sampl
 def make_items(token_counts: list[int]) -> list[EmbedItem]:
     """Build items whose ids are zero-padded positions."""
     return [
-        EmbedItem(f"u:{i:03d}", f"text {i}", count)
+        EmbedItem(f"u:{i:03d}", f"text {i}", count, f"hash{i}")
         for i, count in enumerate(token_counts)
     ]
+
+
+def chunk_record(chunk_id: str, doc_type: str = "admin", unit_id: str = "u") -> dict[str, object]:
+    """Build a minimal chunk record as written by the chunker."""
+    return {
+        "chunk_id": chunk_id,
+        "unit_id": unit_id,
+        "doc_type": doc_type,
+        "embed_text": f"text of {chunk_id}",
+        "token_count": 7,
+        "content_hash": f"hash-{chunk_id}",
+    }
 
 
 def write_jsonl(path: Path, lines: list[str]) -> None:
@@ -23,12 +35,30 @@ def write_jsonl(path: Path, lines: list[str]) -> None:
 
 def test_load_items_reads_required_fields(tmp_path: Path) -> None:
     path = tmp_path / "chunks.jsonl"
-    record = {"chunk_id": "a:000", "embed_text": "hello", "token_count": 3, "extra": 1}
+    record = chunk_record("a:000") | {"embed_text": "hello", "token_count": 3, "extra": 1}
     write_jsonl(path, [json.dumps(record), ""])
 
     items = load_items(path)
 
-    assert items == [EmbedItem("a:000", "hello", 3)]
+    assert items == [EmbedItem("a:000", "hello", 3, "hash-a:000")]
+
+
+def test_load_items_filters_by_doc_type_exclusion_and_unit(tmp_path: Path) -> None:
+    path = tmp_path / "chunks.jsonl"
+    records = [
+        chunk_record("a:000", doc_type="admin", unit_id="a"),
+        chunk_record("b:000", doc_type="release_notes", unit_id="b"),
+        chunk_record("c:000", doc_type="sql_command", unit_id="c"),
+    ]
+    write_jsonl(path, [json.dumps(record) for record in records])
+
+    included = load_items(path, doc_types=frozenset({"admin", "sql_command"}))
+    excluded = load_items(path, exclude_doc_types=frozenset({"release_notes"}))
+    by_unit = load_items(path, unit_ids=frozenset({"b"}))
+
+    assert [item.chunk_id for item in included] == ["a:000", "c:000"]
+    assert [item.chunk_id for item in excluded] == ["a:000", "c:000"]
+    assert [item.chunk_id for item in by_unit] == ["b:000"]
 
 
 def test_load_items_reports_invalid_json_with_line_number(tmp_path: Path) -> None:
@@ -41,7 +71,7 @@ def test_load_items_reports_invalid_json_with_line_number(tmp_path: Path) -> Non
 
 def test_load_items_reports_missing_field(tmp_path: Path) -> None:
     path = tmp_path / "chunks.jsonl"
-    write_jsonl(path, [json.dumps({"chunk_id": "a:000"})])
+    write_jsonl(path, [json.dumps({"chunk_id": "a:000", "doc_type": "admin", "unit_id": "a"})])
 
     with pytest.raises(ValueError, match="missing field"):
         load_items(path)
@@ -94,10 +124,7 @@ def test_build_batches_sorts_ascending_and_keeps_oversized_item_alone() -> None:
 
     batches = build_batches(items, max_batch_tokens=1000)
 
-    assert [[item.token_count for item in batch] for batch in batches] == [
-        [10, 20],
-        [5000],
-    ]
+    assert [[item.token_count for item in batch] for batch in batches] == [[10, 20], [5000]]
 
 
 def test_build_batches_empty_input_gives_no_batches() -> None:
