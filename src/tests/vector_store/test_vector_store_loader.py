@@ -110,8 +110,36 @@ def test_load_reports_counts() -> None:
         patch.object(cli, "read_chunks", return_value=chunks),
         patch.object(cli, "read_vectors", return_value={"a": "[1]"}),
         patch.object(cli, "sync_rows", return_value=(1, 0)),
+        patch.object(cli, "connection_settings", return_value={}),
         patch.object(cli.psycopg, "connect"),
     ):
         stats = cli.load(Path("chunks"), Path("db"))
 
     assert (stats.rows, stats.written, stats.deleted, stats.skipped) == (1, 1, 0, 1)
+
+
+def test_connection_settings_reads_postgres_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("HOST", "PORT", "DB", "USER", "PASSWORD"):
+        monkeypatch.setenv(f"POSTGRES_{name}", name.lower())
+    monkeypatch.delenv("POSTGRES_SSLMODE", raising=False)
+
+    settings = cli.connection_settings()
+
+    assert settings == {
+        "host": "host",
+        "port": "port",
+        "dbname": "db",
+        "user": "user",
+        "password": "password",
+    }
+
+
+def test_connection_settings_names_missing_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("POSTGRES_HOST", raising=False)
+
+    with pytest.raises(ValueError, match="POSTGRES_HOST"):
+        cli.connection_settings()
