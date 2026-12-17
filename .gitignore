@@ -19,5 +19,6 @@ output_directory/
 src/out/
 scripts/
 .env
+.tmp/
 .ruff_cache/
 .pytest_cache/
