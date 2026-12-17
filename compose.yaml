@@ -10,7 +10,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql  # PostgreSQL 18 images mount here
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "rag", "-d", "pgdocs"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ask-pg-user", "-d", "pgdocs"]
       interval: 5s
       timeout: 3s
       retries: 20
