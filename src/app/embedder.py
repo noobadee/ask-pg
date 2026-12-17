@@ -33,6 +33,7 @@ class LocalEmbedder:
         Args:
             encode: Function returning the vector of one question.
         """
+
         self._encode = encode
         self._lock = threading.Lock()
 
@@ -45,8 +46,10 @@ class LocalEmbedder:
         Returns:
             The vector as a pgvector text literal.
         """
+
         with self._lock:
             vector = self._encode(query)
+
         return f"[{','.join(map(repr, vector))}]"
 
 
@@ -62,6 +65,7 @@ def load_local_embedder(threads: int = 8) -> LocalEmbedder:
     Raises:
         OSError: If the model weights cannot be read.
     """
+
     settings = EmbeddingSettings(
         model_id="Qwen/Qwen3-Embedding-0.6B",
         dimension=1024,
@@ -75,4 +79,5 @@ def load_local_embedder(threads: int = 8) -> LocalEmbedder:
         return encoder.encode_queries([query], DEFAULT_TASK)[0].tolist()
 
     encode("warm-up")
+
     return LocalEmbedder(encode)

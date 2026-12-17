@@ -30,6 +30,7 @@ def open_pool() -> ConnectionPool:
     Raises:
         psycopg_pool.PoolTimeout: If no connection can be made.
     """
+
     pool = ConnectionPool(
         make_conninfo("", **connection_settings()),
         min_size=1,
@@ -37,7 +38,9 @@ def open_pool() -> ConnectionPool:
         check=ConnectionPool.check_connection,
         open=False,
     )
+
     pool.open(wait=True)
+
     return pool
 
 
@@ -75,8 +78,10 @@ def create_app(
     @app.post("/retrieve")
     def retrieve_passages(request: RetrieveRequest) -> RetrieveResponse:
         """Return the passages that best match a question."""
+
         vector = app.state.embedder.embed(request.query)
         config = RetrieverConfig(top_k=request.top_k, use_keywords=request.use_keywords)
+
         try:
             with app.state.pool.connection() as connection:
                 hits = retrieve(connection, vector, request.query, config)
@@ -84,6 +89,7 @@ def create_app(
         except psycopg.Error as error:
             logger.exception("retrieval query failed")
             raise HTTPException(503, "database unavailable") from error
+
         return RetrieveResponse(
             passages=[PassageOut.model_validate(passage) for passage in passages]
         )
