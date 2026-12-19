@@ -68,3 +68,7 @@ def test_no_passages_gives_no_passage_tags() -> None:
 
 def test_system_prompt_contains_no_answer_message() -> None:
     assert NO_ANSWER_MESSAGE in SYSTEM_PROMPT
+
+
+def test_system_prompt_requires_a_bare_refusal() -> None:
+    assert "and nothing else" in SYSTEM_PROMPT

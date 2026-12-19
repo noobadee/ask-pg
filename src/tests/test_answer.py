@@ -71,13 +71,13 @@ def test_prompt_is_passed_to_the_generator() -> None:
     assert user.endswith("Question: What is MVCC?")
 
 
-def test_refusal_is_flagged_as_not_answered() -> None:
-    generator = FakeGenerator(f"{NO_ANSWER_MESSAGE} Related: see [1].")
+def test_refusal_is_flagged_as_not_answered_and_has_no_sources() -> None:
+    generator = FakeGenerator(NO_ANSWER_MESSAGE)
 
     result = answer_question("question", [make_passage(1)], generator)
 
     assert result.answered is False
-    assert result.sources == (Source(number=1, url="https://example.invalid/1"),)
+    assert result.sources == ()
 
 
 def test_response_text_is_stripped() -> None:

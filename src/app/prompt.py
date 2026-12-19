@@ -21,8 +21,8 @@ knowledge and do not guess.
 for example [1] or [2][3]. Use only numbers that appear in the passages. \
 Never write URLs.
 - If the passages do not contain enough information to answer, reply with \
-exactly: "{NO_ANSWER_MESSAGE}" You may then briefly say what related \
-information they do contain, with citations.
+exactly: "{NO_ANSWER_MESSAGE}" and nothing else. Do not cite any passage in \
+that reply.
 - If the passages answer only part of the question, answer that part and \
 state what is missing.
 - Be concise. Put SQL, shell commands and configuration in fenced code \
