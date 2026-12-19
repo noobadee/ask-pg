@@ -1,5 +1,6 @@
 """Text generation behind a small, swappable interface."""
 
+import os
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -138,3 +139,19 @@ class AnthropicGenerator:
         logger.error("Anthropic request failed: %s", type(error).__name__)
 
         return GenerationError(f"Anthropic request failed: {type(error).__name__}")
+
+
+def load_anthropic_generator() -> AnthropicGenerator:
+    """Create the Anthropic generator from the environment.
+
+    The SDK reads ANTHROPIC_API_KEY itself. The model comes from the optional
+    GENERATION_MODEL variable and defaults to Haiku.
+
+    Returns:
+        The ready generator.
+    """
+
+    model = os.environ.get("GENERATION_MODEL", HAIKU_MODEL)
+    client = anthropic.Anthropic(timeout=60.0)
+
+    return AnthropicGenerator(client, AnthropicConfig(model=model))

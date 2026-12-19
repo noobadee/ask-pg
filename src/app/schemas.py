@@ -47,3 +47,38 @@ class RetrieveResponse(BaseModel):
     """
 
     passages: list[PassageOut]
+
+
+class AskRequest(RetrieveRequest):
+    """A question to answer from the documentation.
+
+    Takes the same fields as RetrieveRequest: query, top_k and use_keywords.
+    """
+
+
+class SourceOut(BaseModel):
+    """A documentation page cited in an answer.
+
+    Attributes:
+        number: Citation number as it appears in the answer text.
+        url: Link to the documentation page.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    number: int
+    url: str
+
+
+class AskResponse(BaseModel):
+    """A generated answer.
+
+    Attributes:
+        answer: Answer text with [N] citation markers.
+        answered: False when the passages did not answer the question.
+        sources: Sources cited in the text, in order of first citation.
+    """
+
+    answer: str
+    answered: bool
+    sources: list[SourceOut]
