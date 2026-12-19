@@ -1,7 +1,7 @@
 """Answer a question from retrieved passages."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from app.generator import GenerationError, TextGenerator
@@ -37,6 +37,33 @@ class Answer:
     text: str
     sources: tuple[Source, ...]
     answered: bool
+
+
+@dataclass(frozen=True)
+class TextDelta:
+    """A piece of answer text to show as soon as it arrives.
+
+    Attributes:
+        text: The new text.
+    """
+
+    text: str
+
+
+@dataclass(frozen=True)
+class Done:
+    """The final event of a streamed answer.
+
+    Attributes:
+        answer: The complete answer with its sources.
+    """
+
+    answer: Answer
+
+
+type AnswerEvent = TextDelta | Done
+
+REFUSAL = Answer(text=NO_ANSWER_MESSAGE, sources=(), answered=False)
 
 
 def extract_sources(text: str, urls: Sequence[str]) -> tuple[Source, ...]:
@@ -87,7 +114,7 @@ def answer_question(
     prompt = build_prompt(question, passages)
 
     if not passages:
-        return Answer(text=NO_ANSWER_MESSAGE, sources=(), answered=False)
+        return REFUSAL
 
     text = generator.generate(prompt.system, prompt.user).strip()
 
@@ -95,10 +122,84 @@ def answer_question(
         raise GenerationError("The model returned an empty response")
 
     if text.startswith(NO_ANSWER_MARKER):
-        return Answer(text=NO_ANSWER_MESSAGE, sources=(), answered=False)
+        return REFUSAL
 
     return Answer(
         text=text,
         sources=extract_sources(text, prompt.sources),
         answered=True,
+    )
+
+
+def stream_answer(
+    question: str,
+    passages: Sequence[Passage],
+    generator: TextGenerator,
+) -> Iterator[AnswerEvent]:
+    """Stream a grounded answer as text deltas followed by a final event.
+
+    The start of the reply is held back until it is clear whether it is the
+    refusal marker, so the marker itself is never emitted. A refusal is sent
+    as the standard message in a single delta.
+
+    Args:
+        question: The user's question.
+        passages: Retrieved passages, in the order they are numbered.
+        generator: The text generation client.
+
+    Yields:
+        TextDelta events, then one Done event.
+
+    Raises:
+        ValueError: If the question is empty.
+        GenerationError: If generation fails or returns no text.
+    """
+
+    prompt = build_prompt(question, passages)
+
+    if not passages:
+        yield TextDelta(NO_ANSWER_MESSAGE)
+        yield Done(REFUSAL)
+        return
+
+    parts: list[str] = []
+    pending = ""
+    undecided = True
+
+    # Returning early on a refusal drops the iterator, which closes the
+    # provider stream.
+    for chunk in generator.stream(prompt.system, prompt.user):
+        if not undecided:
+            parts.append(chunk)
+            yield TextDelta(chunk)
+            continue
+        pending += chunk
+        candidate = pending.lstrip()
+        if candidate.startswith(NO_ANSWER_MARKER):
+            yield TextDelta(NO_ANSWER_MESSAGE)
+            yield Done(REFUSAL)
+            return
+        if NO_ANSWER_MARKER.startswith(candidate):
+            continue
+        undecided = False
+        parts.append(candidate)
+        yield TextDelta(candidate)
+
+    candidate = pending.lstrip()
+
+    if undecided and candidate:
+        parts.append(candidate)
+        yield TextDelta(candidate)
+
+    text = "".join(parts).strip()
+
+    if not text:
+        raise GenerationError("The model returned an empty response")
+
+    yield Done(
+        Answer(
+            text=text,
+            sources=extract_sources(text, prompt.sources),
+            answered=True,
+        )
     )

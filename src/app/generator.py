@@ -1,7 +1,7 @@
 """Text generation behind a small, swappable interface."""
 
-import os
 import logging
+import os
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Protocol
@@ -59,7 +59,8 @@ class AnthropicConfig:
 
     Attributes:
         model: Model identifier.
-        max_tokens: Upper bound on generated tokens.
+        max_tokens: Upper bound on generated tokens, including any hidden
+            reasoning tokens.
     """
 
     model: str = HAIKU_MODEL
@@ -91,7 +92,8 @@ class AnthropicGenerator:
             The generated text.
 
         Raises:
-            GenerationError: If the Anthropic request fails.
+            GenerationError: If the Anthropic request fails or the response
+                was truncated at max_tokens.
         """
 
         try:
@@ -104,13 +106,7 @@ class AnthropicGenerator:
         except anthropic.APIError as error:
             raise self._wrap(error) from error
 
-        if response.stop_reason == "max_tokens":
-            logger.warning(
-                "Anthropic response truncated at %d output tokens",
-                response.usage.output_tokens,
-            )
-
-            raise GenerationError("The model response was truncated at max_tokens")
+        self._raise_if_truncated(response.stop_reason, response.usage.output_tokens)
 
         return "".join(
             block.text for block in response.content if isinstance(block, TextBlock)
@@ -127,7 +123,8 @@ class AnthropicGenerator:
             Successive text chunks.
 
         Raises:
-            GenerationError: If the Anthropic request fails.
+            GenerationError: If the Anthropic request fails or the response
+                was truncated at max_tokens.
         """
 
         try:
@@ -138,8 +135,13 @@ class AnthropicGenerator:
                 messages=[{"role": "user", "content": user}],
             ) as stream:
                 yield from stream.text_stream
+                final_message = stream.get_final_message()
         except anthropic.APIError as error:
             raise self._wrap(error) from error
+
+        self._raise_if_truncated(
+            final_message.stop_reason, final_message.usage.output_tokens
+        )
 
     @staticmethod
     def _wrap(error: anthropic.APIError) -> GenerationError:
@@ -148,6 +150,17 @@ class AnthropicGenerator:
         logger.error("Anthropic request failed: %s", type(error).__name__)
 
         return GenerationError(f"Anthropic request failed: {type(error).__name__}")
+
+    @staticmethod
+    def _raise_if_truncated(stop_reason: str | None, output_tokens: int) -> None:
+        """Raise if the response stopped because it hit max_tokens."""
+
+        if stop_reason == "max_tokens":
+            logger.warning(
+                "Anthropic response truncated at %d output tokens", output_tokens
+            )
+
+            raise GenerationError("The model response was truncated at max_tokens")
 
 
 def load_anthropic_generator() -> AnthropicGenerator:

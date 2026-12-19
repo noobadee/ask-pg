@@ -3,15 +3,19 @@
 Run with ``uvicorn app.main:create_app --factory --app-dir src``.
 """
 
+import json
 import logging
-from collections.abc import AsyncGenerator, Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
+from itertools import chain
 
 import psycopg
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 from psycopg.conninfo import make_conninfo
 from psycopg_pool import ConnectionPool
 
+from app.answer import Answer, AnswerEvent, TextDelta, answer_question, stream_answer
 from app.answer import answer_question
 from app.embedder import QueryEmbedder, load_local_embedder
 from app.generator import GenerationError, TextGenerator, load_anthropic_generator
@@ -51,6 +55,62 @@ def open_pool() -> ConnectionPool:
     pool.open(wait=True)
 
     return pool
+
+
+def to_response(answer: Answer) -> AskResponse:
+    """Convert an answer to its response body.
+
+    Args:
+        answer: The generated answer.
+
+    Returns:
+        The response body.
+    """
+
+    return AskResponse(
+        answer=answer.text,
+        answered=answer.answered,
+        sources=[SourceOut.model_validate(source) for source in answer.sources],
+    )
+
+
+def format_event(event: str, data: str) -> str:
+    """Frame one server-sent event.
+
+    Args:
+        event: Event name.
+        data: Single-line payload, normally JSON.
+
+    Returns:
+        The event as text.
+    """
+
+    return f"event: {event}\ndata: {data}\n\n"
+
+
+def encode_events(events: Iterator[AnswerEvent]) -> Iterator[str]:
+    """Encode answer events as server-sent events.
+
+    A generation failure after streaming has started becomes an error event,
+    because the HTTP status has already been sent.
+
+    Args:
+        events: Events from stream_answer.
+
+    Yields:
+        Encoded events.
+    """
+
+    try:
+        for event in events:
+            if isinstance(event, TextDelta):
+                yield format_event("delta", json.dumps({"text": event.text}))
+            else:
+                yield format_event("done", to_response(event.answer).model_dump_json())
+    except GenerationError:
+        logger.exception("answer generation failed mid-stream")
+
+        yield format_event("error", json.dumps({"detail": "answer generation failed"}))
 
 
 def create_app(
@@ -108,6 +168,7 @@ def create_app(
     @app.get("/health")
     def health() -> dict[str, str]:
         """Report that the process is up and the model has loaded."""
+
         return {"status": "ok"}
 
     # Plain functions run in a worker thread, so embedding and generation do
@@ -132,12 +193,31 @@ def create_app(
             answer = answer_question(request.query, passages, app.state.generator)
         except GenerationError as error:
             logger.exception("answer generation failed")
+
             raise HTTPException(502, "answer generation failed") from error
 
-        return AskResponse(
-            answer=answer.text,
-            answered=answer.answered,
-            sources=[SourceOut.model_validate(source) for source in answer.sources],
+        return to_response(answer)
+
+    @app.post("/ask/stream")
+    def ask_stream(request: AskRequest) -> StreamingResponse:
+        """Stream an answer to a question as server-sent events."""
+
+        passages = fetch_passages(request)
+        events = stream_answer(request.query, passages, app.state.generator)
+
+        # Pull the first event now so a failure before any text still gets a
+        # proper HTTP status.
+        try:
+            first = next(events)
+        except GenerationError as error:
+            logger.exception("answer generation failed")
+
+            raise HTTPException(502, "answer generation failed") from error
+
+        return StreamingResponse(
+            encode_events(chain([first], events)),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
     return app
