@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.prompt import NO_ANSWER_MESSAGE, SYSTEM_PROMPT, build_prompt
+from app.prompt import NO_ANSWER_MARKER, NO_ANSWER_MESSAGE, SYSTEM_PROMPT, build_prompt
 from retrieval.retrieve.expand import Passage
 
 
@@ -66,8 +66,8 @@ def test_no_passages_gives_no_passage_tags() -> None:
     assert prompt.sources == ()
 
 
-def test_system_prompt_contains_no_answer_message() -> None:
-    assert NO_ANSWER_MESSAGE in SYSTEM_PROMPT
+def test_system_prompt_defines_the_refusal_marker() -> None:
+    assert NO_ANSWER_MARKER in SYSTEM_PROMPT
 
 
 def test_system_prompt_requires_a_bare_refusal() -> None:

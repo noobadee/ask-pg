@@ -6,7 +6,7 @@ import pytest
 
 from app.answer import Source, answer_question, extract_sources
 from app.generator import GenerationError
-from app.prompt import NO_ANSWER_MESSAGE
+from app.prompt import NO_ANSWER_MARKER, NO_ANSWER_MESSAGE
 from retrieval.retrieve.expand import Passage
 
 
@@ -71,11 +71,22 @@ def test_prompt_is_passed_to_the_generator() -> None:
     assert user.endswith("Question: What is MVCC?")
 
 
-def test_refusal_is_flagged_as_not_answered_and_has_no_sources() -> None:
-    generator = FakeGenerator(NO_ANSWER_MESSAGE)
+def test_marker_reply_becomes_the_standard_refusal() -> None:
+    generator = FakeGenerator(NO_ANSWER_MARKER)
 
     result = answer_question("question", [make_passage(1)], generator)
 
+    assert result.text == NO_ANSWER_MESSAGE
+    assert result.answered is False
+    assert result.sources == ()
+
+
+def test_marker_followed_by_extra_text_is_still_a_refusal() -> None:
+    generator = FakeGenerator(f"{NO_ANSWER_MARKER}\nThe passages cover [1].")
+
+    result = answer_question("question", [make_passage(1)], generator)
+
+    assert result.text == NO_ANSWER_MESSAGE
     assert result.answered is False
     assert result.sources == ()
 

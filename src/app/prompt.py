@@ -9,6 +9,8 @@ NO_ANSWER_MESSAGE = (
     "The documentation passages I retrieved do not answer this question."
 )
 
+NO_ANSWER_MARKER = "NO_ANSWER"
+
 SYSTEM_PROMPT = f"""\
 You answer questions about PostgreSQL using only the documentation passages \
 provided in the user message. The passages come from the PostgreSQL 18 \
@@ -21,8 +23,8 @@ knowledge and do not guess.
 for example [1] or [2][3]. Use only numbers that appear in the passages. \
 Never write URLs.
 - If the passages do not contain enough information to answer, reply with \
-exactly: "{NO_ANSWER_MESSAGE}" and nothing else. Do not cite any passage in \
-that reply.
+the single word {NO_ANSWER_MARKER} and nothing else. Do not cite any \
+passage in that reply.
 - If the passages answer only part of the question, answer that part and \
 state what is missing.
 - Be concise. Put SQL, shell commands and configuration in fenced code \

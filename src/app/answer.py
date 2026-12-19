@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.generator import GenerationError, TextGenerator
-from app.prompt import NO_ANSWER_MESSAGE, build_prompt
+from app.prompt import NO_ANSWER_MARKER, NO_ANSWER_MESSAGE, build_prompt
 from retrieval.retrieve.expand import Passage
 
 CITATION_PATTERN = re.compile(r"\[(\d+)\]")
@@ -94,8 +94,11 @@ def answer_question(
     if not text:
         raise GenerationError("The model returned an empty response")
 
+    if text.startswith(NO_ANSWER_MARKER):
+        return Answer(text=NO_ANSWER_MESSAGE, sources=(), answered=False)
+
     return Answer(
         text=text,
         sources=extract_sources(text, prompt.sources),
-        answered=not text.startswith(NO_ANSWER_MESSAGE),
+        answered=True,
     )
