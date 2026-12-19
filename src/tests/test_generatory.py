@@ -76,3 +76,15 @@ def test_stream_wraps_api_errors() -> None:
 
     with pytest.raises(GenerationError):
         list(generator.stream("sys", "usr"))
+
+
+def test_generate_raises_when_response_is_truncated() -> None:
+    client = MagicMock()
+    response = client.messages.create.return_value
+    response.stop_reason = "max_tokens"
+    response.usage.output_tokens = 4096
+    response.content = [TextBlock(type="text", text="cut off mid-wor")]
+    generator = AnthropicGenerator(client, AnthropicConfig())
+
+    with pytest.raises(GenerationError, match="truncated"):
+        generator.generate("sys", "usr")

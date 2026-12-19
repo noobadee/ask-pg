@@ -63,7 +63,7 @@ class AnthropicConfig:
     """
 
     model: str = HAIKU_MODEL
-    max_tokens: int = 1024
+    max_tokens: int = 4096
 
 
 class AnthropicGenerator:
@@ -103,6 +103,15 @@ class AnthropicGenerator:
             )
         except anthropic.APIError as error:
             raise self._wrap(error) from error
+
+        if response.stop_reason == "max_tokens":
+            logger.warning(
+                "Anthropic response truncated at %d output tokens",
+                response.usage.output_tokens,
+            )
+
+            raise GenerationError("The model response was truncated at max_tokens")
+
         return "".join(
             block.text for block in response.content if isinstance(block, TextBlock)
         )
