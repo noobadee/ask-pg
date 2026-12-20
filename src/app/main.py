@@ -17,7 +17,9 @@ from psycopg_pool import ConnectionPool
 
 from app.answer import Answer, AnswerEvent, TextDelta, answer_question, stream_answer
 from app.answer import answer_question
-from app.embedder import QueryEmbedder, load_local_embedder
+from app.cloudflare_embedder import EmbeddingError
+from app.embedder import QueryEmbedder
+from app.embedders import load_query_embedder_from_env
 from app.generator import GenerationError, TextGenerator, load_anthropic_generator
 from app.protection import install_protection, load_protection_settings
 from app.schemas import (
@@ -115,7 +117,7 @@ def encode_events(events: Iterator[AnswerEvent]) -> Iterator[str]:
 
 
 def create_app(
-    load_embedder: Callable[[], QueryEmbedder] = load_local_embedder,
+    load_embedder: Callable[[], QueryEmbedder] = load_query_embedder_from_env,
     connect: Callable[[], ConnectionPool] = open_pool,
     load_generator: Callable[[], TextGenerator] = load_anthropic_generator,
 ) -> FastAPI:
@@ -139,6 +141,9 @@ def create_app(
             yield
         finally:
             app.state.pool.close()
+            close_embedder = getattr(app.state.embedder, "close", None)
+            if callable(close_embedder):
+                close_embedder()
 
     app = FastAPI(title="PostgreSQL docs assistant", lifespan=lifespan)
 
@@ -152,10 +157,15 @@ def create_app(
             The passages, best first.
 
         Raises:
+            HTTPException: With status 502 if query embedding fails.
             HTTPException: With status 503 if the database fails.
         """
 
-        vector = app.state.embedder.embed(request.query)
+        try:
+            vector = app.state.embedder.embed(request.query)
+        except EmbeddingError as error:
+            logger.exception("query embedding failed")
+            raise HTTPException(502, "query embedding failed") from error
         config = RetrieverConfig(top_k=request.top_k, use_keywords=request.use_keywords)
 
         try:
