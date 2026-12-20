@@ -12,7 +12,8 @@ from pathlib import Path
 import psycopg
 from psycopg.conninfo import make_conninfo
 
-from app.embedder import QueryEmbedder, load_local_embedder
+from app.embedder import QueryEmbedder
+from app.embedders import EMBEDDER_KINDS, load_query_embedder
 from evaluation.cases import EvalCaseError, Split, load_cases
 from evaluation.retrieval_metrics import DEFAULT_KS, summarize, summarize_by
 from evaluation.retrieval_report import (
@@ -39,6 +40,7 @@ class RunOptions:
     use_keywords: bool
     ks: tuple[int, ...]
     output: Path | None
+    embedder: str = "local"
 
 
 def parse_ks(text: str) -> tuple[int, ...]:
@@ -82,6 +84,7 @@ def parse_options(argv: Sequence[str] | None = None) -> RunOptions:
     parser.add_argument("--include-needs-review", action="store_true")
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--keywords", action="store_true", help="use keyword search")
+    parser.add_argument("--embedder", choices=EMBEDDER_KINDS, default="local")
     parser.add_argument(
         "--ks",
         type=parse_ks,
@@ -98,6 +101,7 @@ def parse_options(argv: Sequence[str] | None = None) -> RunOptions:
         use_keywords=args.keywords,
         ks=args.ks,
         output=args.output,
+        embedder=args.embedder,
     )
 
 
@@ -141,7 +145,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             split=options.split,
             include_needs_review=options.include_needs_review,
         )
-        embedder = load_local_embedder()
+        embedder = load_query_embedder(options.embedder)
         config = RetrieverConfig(top_k=options.top_k, use_keywords=options.use_keywords)
         with psycopg.connect(make_conninfo(**connection_settings())) as connection:
             scores = run_retrieval(
