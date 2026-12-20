@@ -70,21 +70,17 @@ wheels = [
 name = "ask-pg"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "ingest"]
 dependencies = [
     { name = "anthropic" },
     { name = "fastapi" },
     { name = "httpx2" },
-    { name = "lxml" },
     { name = "numpy" },
     { name = "psycopg", extra = ["binary"] },
     { name = "psycopg-pool" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "python-dotenv" },
-    { name = "tokenizers" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
-    { name = "transformers" },
     { name = "uvicorn" },
 ]
 
@@ -97,22 +93,25 @@ dev = [
     { name = "ruff" },
     { name = "ty" },
 ]
+ingest = [
+    { name = "lxml" },
+    { name = "tokenizers" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
+    { name = "transformers" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=2.23.0" },
     { name = "fastapi", specifier = ">=0.168.1" },
     { name = "httpx2", specifier = ">=2.17.0" },
-    { name = "lxml", specifier = ">=6.2.1" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10" },
     { name = "psycopg-pool", specifier = ">=3.3.4" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "tokenizers", specifier = ">=0.23.3" },
-    { name = "torch", specifier = ">=2.15.0", index = "https://download.pytorch.org/whl/cpu" },
-    { name = "transformers", specifier = ">=5.24.1" },
     { name = "uvicorn", specifier = ">=0.58.0" },
 ]
 
@@ -124,6 +123,12 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "ty", specifier = ">=0.0.115" },
+]
+ingest = [
+    { name = "lxml", specifier = ">=6.2.1" },
+    { name = "tokenizers", specifier = ">=0.23.3" },
+    { name = "torch", specifier = ">=2.15.0", index = "https://download.pytorch.org/whl/cpu" },
+    { name = "transformers", specifier = ">=5.24.1" },
 ]
 
 [[package]]

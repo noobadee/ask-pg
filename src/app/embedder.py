@@ -4,7 +4,6 @@ import threading
 from collections.abc import Callable
 from typing import Protocol
 
-from ingest.embedder.encoder import QwenEncoder
 from ingest.embedder.queries import DEFAULT_TASK
 from ingest.embedder.store import EmbeddingSettings
 
@@ -65,6 +64,9 @@ def load_local_embedder(threads: int = 8) -> LocalEmbedder:
     Raises:
         OSError: If the model weights cannot be read.
     """
+
+    # Imported here so that importing this module does not load torch.
+    from ingest.embedder.encoder import QwenEncoder
 
     settings = EmbeddingSettings(
         model_id="Qwen/Qwen3-Embedding-0.6B",

@@ -16,7 +16,6 @@ from psycopg.conninfo import make_conninfo
 from psycopg_pool import ConnectionPool
 
 from app.answer import Answer, AnswerEvent, TextDelta, answer_question, stream_answer
-from app.answer import answer_question
 from app.cloudflare_embedder import EmbeddingError
 from app.embedder import QueryEmbedder
 from app.embedders import load_query_embedder_from_env
