@@ -19,6 +19,7 @@ from app.answer import Answer, AnswerEvent, TextDelta, answer_question, stream_a
 from app.answer import answer_question
 from app.embedder import QueryEmbedder, load_local_embedder
 from app.generator import GenerationError, TextGenerator, load_anthropic_generator
+from app.protection import install_protection, load_protection_settings
 from app.schemas import (
     AskRequest,
     AskResponse,
@@ -219,5 +220,7 @@ def create_app(
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    install_protection(app, load_protection_settings())
 
     return app
