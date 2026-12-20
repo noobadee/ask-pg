@@ -73,6 +73,7 @@ source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
     { name = "fastapi" },
+    { name = "httpx2" },
     { name = "lxml" },
     { name = "numpy" },
     { name = "psycopg", extra = ["binary"] },
@@ -90,7 +91,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "httpx" },
-    { name = "httpx2" },
     { name = "ipykernel" },
     { name = "isort" },
     { name = "pytest" },
@@ -102,6 +102,7 @@ dev = [
 requires-dist = [
     { name = "anthropic", specifier = ">=2.23.0" },
     { name = "fastapi", specifier = ">=0.168.1" },
+    { name = "httpx2", specifier = ">=2.17.0" },
     { name = "lxml", specifier = ">=6.2.1" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10" },
@@ -118,7 +119,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx", specifier = ">=0.29.0" },
-    { name = "httpx2", specifier = ">=2.17.0" },
     { name = "ipykernel", specifier = ">=7.4.0" },
     { name = "isort", specifier = ">=9.0.2" },
     { name = "pytest", specifier = ">=9.2.0" },
