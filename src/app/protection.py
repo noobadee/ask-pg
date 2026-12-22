@@ -24,11 +24,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.auth import PAID_PATHS, AuthSettings, ClerkAuthMiddleware
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_CORS_ORIGINS = ("http://localhost:5173",)
 DEFAULT_DAILY_LIMIT = 2000
-PAID_PATHS = frozenset({"/ask", "/ask/stream"})
 CORS_ENV_VAR = "CORS_ALLOW_ORIGINS"
 DAILY_LIMIT_ENV_VAR = "DAILY_ASK_LIMIT"
 
@@ -161,17 +162,21 @@ class DailyCapMiddleware:
         return max(1, int((tomorrow - now.replace(tzinfo=None)).total_seconds()))
 
 
-def install_protection(app: FastAPI, settings: ProtectionSettings) -> None:
-    """Add the daily cap and CORS middleware to an application.
+def install_protection(
+    app: FastAPI, settings: ProtectionSettings, auth: AuthSettings
+) -> None:
+    """Add the daily cap, authentication and CORS middleware to an application.
 
-    CORS is added last so it is the outermost layer; a 429 from the cap then
-    still carries CORS headers and the browser can read it.
+    CORS is added last so it is the outermost layer, then authentication,
+    so anonymous requests never count. A 401 or 429 still carries CORS headers and the browser can read it.
 
     Args:
         app: The FastAPI application.
         settings: Settings from :func:`load_protection_settings`.
+        auth: Settings from :func:`app.auth.load_auth_settings`.
     """
     app.add_middleware(DailyCapMiddleware, limit=settings.daily_limit)
+    app.add_middleware(ClerkAuthMiddleware, settings=auth)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),

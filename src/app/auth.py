@@ -16,9 +16,9 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.protection import PAID_PATHS
-
 logger = logging.getLogger(__name__)
+
+PAID_PATHS = frozenset({"/ask", "/ask/stream"})
 
 
 @dataclass(frozen=True)

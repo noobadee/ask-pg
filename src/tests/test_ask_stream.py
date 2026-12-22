@@ -11,6 +11,7 @@ from app.generator import GenerationError, TextGenerator
 from app.main import create_app
 from app.prompt import NO_ANSWER_MESSAGE
 from retrieval.retrieve.expand import Passage
+from tests.auth_helpers import AUTH_HEADERS
 
 
 class FakeEmbedder:
@@ -82,7 +83,7 @@ def build_client(
         connect=MagicMock,
         load_generator=lambda: generator,
     )
-    return TestClient(app)
+    return TestClient(app, headers=AUTH_HEADERS)
 
 
 def parse_events(body: str) -> list[tuple[str, dict[str, object]]]:
