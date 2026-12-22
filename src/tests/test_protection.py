@@ -203,3 +203,21 @@ def test_stream_body_passes_through() -> None:
     # Assert
     assert response.headers["content-type"].startswith("text/event-stream")
     assert "event: delta" in response.text
+
+
+def test_preflight_allows_authorization_header() -> None:
+    """A signed-in browser request must pass its CORS preflight."""
+    client = TestClient(build_app(ProtectionSettings((ORIGIN,), 10)))
+
+    response = client.options(
+        "/ask",
+        headers={
+            "Origin": ORIGIN,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    allowed = response.headers["access-control-allow-headers"].lower()
+    assert "authorization" in allowed
