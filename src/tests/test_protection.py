@@ -15,6 +15,7 @@ from app.protection import (
     install_protection,
     load_protection_settings,
 )
+from tests.auth_helpers import AUTH_HEADERS, AUTH_SETTINGS
 
 ORIGIN = "https://docs.example.com"
 
@@ -51,7 +52,7 @@ def build_app(settings: ProtectionSettings) -> FastAPI:
     def retrieve() -> dict[str, str]:
         return {"passages": "x"}
 
-    install_protection(app, settings)
+    install_protection(app, settings, AUTH_SETTINGS)
     return app
 
 
@@ -96,7 +97,9 @@ def test_settings_reject_bad_values(env: dict[str, str]) -> None:
 
 def test_cors_allows_listed_origin_and_blocks_other() -> None:
     # Arrange
-    client = TestClient(build_app(ProtectionSettings((ORIGIN,), 10)))
+    client = TestClient(
+        build_app(ProtectionSettings((ORIGIN,), 10)), headers=AUTH_HEADERS
+    )
 
     # Act
     allowed = client.get("/health", headers={"Origin": ORIGIN})
@@ -109,7 +112,9 @@ def test_cors_allows_listed_origin_and_blocks_other() -> None:
 
 def test_cors_preflight_for_post() -> None:
     # Arrange
-    client = TestClient(build_app(ProtectionSettings((ORIGIN,), 10)))
+    client = TestClient(
+        build_app(ProtectionSettings((ORIGIN,), 10)), headers=AUTH_HEADERS
+    )
 
     # Act
     response = client.options(
@@ -128,7 +133,9 @@ def test_cors_preflight_for_post() -> None:
 
 def test_cap_rejects_after_limit_and_counts_both_paid_paths() -> None:
     # Arrange
-    client = TestClient(build_app(ProtectionSettings((ORIGIN,), 2)))
+    client = TestClient(
+        build_app(ProtectionSettings((ORIGIN,), 2)), headers=AUTH_HEADERS
+    )
 
     # Act
     first = client.post("/ask")
@@ -144,7 +151,9 @@ def test_cap_rejects_after_limit_and_counts_both_paid_paths() -> None:
 
 def test_cap_does_not_touch_free_endpoints() -> None:
     # Arrange
-    client = TestClient(build_app(ProtectionSettings((ORIGIN,), 1)))
+    client = TestClient(
+        build_app(ProtectionSettings((ORIGIN,), 1)), headers=AUTH_HEADERS
+    )
     client.post("/ask")
 
     # Act
@@ -158,7 +167,9 @@ def test_cap_does_not_touch_free_endpoints() -> None:
 
 def test_rejection_carries_cors_headers() -> None:
     # Arrange
-    client = TestClient(build_app(ProtectionSettings((ORIGIN,), 1)))
+    client = TestClient(
+        build_app(ProtectionSettings((ORIGIN,), 1)), headers=AUTH_HEADERS
+    )
     client.post("/ask", headers={"Origin": ORIGIN})
 
     # Act
@@ -195,7 +206,9 @@ def test_cap_resets_at_utc_midnight() -> None:
 
 def test_stream_body_passes_through() -> None:
     # Arrange
-    client = TestClient(build_app(ProtectionSettings((ORIGIN,), 5)))
+    client = TestClient(
+        build_app(ProtectionSettings((ORIGIN,), 5)), headers=AUTH_HEADERS
+    )
 
     # Act
     response = client.post("/ask/stream")
@@ -203,3 +216,44 @@ def test_stream_body_passes_through() -> None:
     # Assert
     assert response.headers["content-type"].startswith("text/event-stream")
     assert "event: delta" in response.text
+
+
+def test_preflight_allows_authorization_header() -> None:
+    """A signed-in browser request must pass its CORS preflight."""
+    client = TestClient(
+        build_app(ProtectionSettings((ORIGIN,), 10)), headers=AUTH_HEADERS
+    )
+
+    response = client.options(
+        "/ask",
+        headers={
+            "Origin": ORIGIN,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    allowed = response.headers["access-control-allow-headers"].lower()
+    assert "authorization" in allowed
+
+
+def test_unauthenticated_requests_do_not_use_the_cap() -> None:
+    """A 401 happens before the daily cap counts the request."""
+    app = build_app(ProtectionSettings((ORIGIN,), 1))
+
+    anonymous = TestClient(app).post("/ask")
+    signed_in = TestClient(app, headers=AUTH_HEADERS).post("/ask")
+
+    assert anonymous.status_code == 401
+    assert signed_in.status_code == 200
+
+
+def test_unauthorized_response_carries_cors_headers() -> None:
+    """The browser must be able to read a 401."""
+    client = TestClient(build_app(ProtectionSettings((ORIGIN,), 1)))
+
+    response = client.post("/ask", headers={"Origin": ORIGIN})
+
+    assert response.status_code == 401
+    assert response.headers["access-control-allow-origin"] == ORIGIN

@@ -8,6 +8,7 @@ from psycopg_pool import ConnectionPool
 from app.cloudflare_embedder import EmbeddingError
 from app.generator import TextGenerator
 from app.main import create_app
+from tests.auth_helpers import AUTH_HEADERS
 
 
 class FailingEmbedder:
@@ -40,7 +41,7 @@ def make_client(embedder: FailingEmbedder) -> TestClient:
         connect=lambda: cast(ConnectionPool, UnusedPool()),
         load_generator=lambda: cast(TextGenerator, object()),
     )
-    return TestClient(app)
+    return TestClient(app, headers=AUTH_HEADERS)
 
 
 def test_retrieve_returns_502_when_embedding_fails() -> None:
