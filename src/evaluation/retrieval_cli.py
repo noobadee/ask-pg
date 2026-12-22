@@ -2,6 +2,15 @@
 
 Usage:
     HF_HUB_OFFLINE=1 uv run --env-file .env python -m evaluation.retrieval_cli
+
+    uv run --env-file .env python -m evaluation.retrieval_cli
+        --eval-path <filepath> (e.g., src/evaluation/data/pg_18_rag_eval_50.jsonl)
+        --split <development-or-holdout-or-all> (default to development)
+        --include-needs-review (default to false)
+        --top-k <value> (default is 5)
+        --keywords (default to false)
+        --embedder <local-or-cloudflare> (default to local)
+        --output <file-path> (filepath, the extension is default to None)
 """
 
 import argparse
