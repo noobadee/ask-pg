@@ -19,6 +19,9 @@ output_directory/
 src/out/
 scripts/
 .env
+.env.local
 .tmp/
 .ruff_cache/
 .pytest_cache/
+
+node_modules/
