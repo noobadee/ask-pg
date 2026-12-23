@@ -43,4 +43,11 @@ $$;
 
 GRANT SELECT, INSERT, DELETE ON sessions, turns TO rag_sessions;
 
+DO $$
+BEGIN
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO rag_sessions', current_database());
+END
+$$;
+GRANT USAGE ON SCHEMA public TO rag_sessions;
+
 COMMIT;
