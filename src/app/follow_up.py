@@ -3,6 +3,8 @@
 import re
 from collections.abc import Sequence
 
+from app.generator import TextGenerator
+
 # (question, answer text) of one earlier turn.
 type History = Sequence[tuple[str, str]]
 
@@ -24,6 +26,37 @@ def build_retrieval_query(question: str, history: History) -> str:
     if not history:
         return question
     return f"{history[-1][0]}\n{question}"
+
+
+_REWRITE_SYSTEM = (
+    "Rewrite the latest question about PostgreSQL so it can be understood on "
+    "its own. Use the earlier questions only to resolve what it refers to. If "
+    "it is already clear or changes the topic, repeat it unchanged. Reply with "
+    "the question only; do not answer it."
+)
+
+
+def rewrite_question(question: str, history: History, generator: TextGenerator) -> str:
+    """Ask the model for a standalone version of a follow-up question.
+
+    Args:
+        question: The current question.
+        history: Earlier turns, oldest first.
+        generator: The text generation client.
+
+    Returns:
+        The standalone question, or the question itself if there is no history
+        or the model returns nothing.
+
+    Raises:
+        GenerationError: If the model call fails.
+    """
+
+    if not history:
+        return question
+    earlier = "\n".join(f"- {previous}" for previous, _ in history)
+    user = f"Earlier questions:\n{earlier}\n\nLatest question: {question}"
+    return generator.generate(_REWRITE_SYSTEM, user).strip() or question
 
 
 def format_history(history: History) -> str:

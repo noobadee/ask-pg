@@ -21,7 +21,7 @@ from app.auth import load_auth_settings
 from app.cloudflare_embedder import EmbeddingError
 from app.embedder import QueryEmbedder
 from app.embedders import load_query_embedder_from_env
-from app.follow_up import build_retrieval_query
+from app.follow_up import build_retrieval_query, rewrite_question
 from app.generator import GenerationError, TextGenerator, load_anthropic_generator
 from app.protection import install_protection, load_protection_settings
 from app.schemas import (
@@ -251,7 +251,11 @@ def create_app(
         if session.is_full:
             raise HTTPException(409, SESSION_FULL_MESSAGE)
         history = [(turn.question, turn.answer.text) for turn in session.turns]
-        search_text = build_retrieval_query(request.query, history)
+        try:
+            search_text = rewrite_question(request.query, history, app.state.generator)
+        except GenerationError:
+            logger.exception("question rewrite failed")
+            search_text = build_retrieval_query(request.query, history)
         return session, history, fetch_passages(request, search_text)
 
     def save_turn(session: Session, question: str, answer: Answer) -> None:
