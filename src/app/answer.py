@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
+from app.follow_up import History
 from app.generator import GenerationError, TextGenerator
 from app.prompt import NO_ANSWER_MARKER, NO_ANSWER_MESSAGE, build_prompt
 from retrieval.retrieve.expand import Passage
@@ -95,6 +96,7 @@ def answer_question(
     question: str,
     passages: Sequence[Passage],
     generator: TextGenerator,
+    history: History = (),
 ) -> Answer:
     """Generate a grounded answer from retrieved passages.
 
@@ -102,6 +104,7 @@ def answer_question(
         question: The user's question.
         passages: Retrieved passages, in the order they are numbered.
         generator: The text generation client.
+        history: Earlier turns of the session, oldest first.
 
     Returns:
         The answer, its cited sources and whether the question was answered.
@@ -111,7 +114,7 @@ def answer_question(
         GenerationError: If generation fails or returns no text.
     """
 
-    prompt = build_prompt(question, passages)
+    prompt = build_prompt(question, passages, history)
 
     if not passages:
         return REFUSAL
@@ -135,6 +138,7 @@ def stream_answer(
     question: str,
     passages: Sequence[Passage],
     generator: TextGenerator,
+    history: History = (),
 ) -> Iterator[AnswerEvent]:
     """Stream a grounded answer as text deltas followed by a final event.
 
@@ -146,6 +150,7 @@ def stream_answer(
         question: The user's question.
         passages: Retrieved passages, in the order they are numbered.
         generator: The text generation client.
+        history: Earlier turns of the session, oldest first.
 
     Yields:
         TextDelta events, then one Done event.
@@ -155,7 +160,7 @@ def stream_answer(
         GenerationError: If generation fails or returns no text.
     """
 
-    prompt = build_prompt(question, passages)
+    prompt = build_prompt(question, passages, history)
 
     if not passages:
         yield TextDelta(NO_ANSWER_MESSAGE)

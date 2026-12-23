@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.follow_up import History, format_history
 from retrieval.retrieve.expand import Passage
 
 NO_ANSWER_MESSAGE = (
@@ -43,7 +44,8 @@ class Prompt:
 
     Attributes:
         system: System prompt.
-        user: User message containing the passages and the question.
+        user: User message containing any history, the passages and the
+            question.
         sources: Source URLs in passage order; citation [N] maps to
             sources[N - 1].
     """
@@ -53,12 +55,15 @@ class Prompt:
     sources: tuple[str, ...]
 
 
-def build_prompt(question: str, passages: Sequence[Passage]) -> Prompt:
+def build_prompt(
+    question: str, passages: Sequence[Passage], history: History = ()
+) -> Prompt:
     """Build a grounded prompt from a question and retrieved passages.
 
     Args:
         question: The user's question.
         passages: Retrieved passages, in the order they should be numbered.
+        history: Earlier turns of the session, oldest first.
 
     Returns:
         The system prompt, user message and ordered source URLs.
@@ -81,7 +86,10 @@ def build_prompt(question: str, passages: Sequence[Passage]) -> Prompt:
 
     documents = "\n".join(blocks)
 
-    user = f"<passages>\n{documents}\n</passages>\n\nQuestion: {cleaned_question}"
+    user = (
+        f"{format_history(history)}<passages>\n{documents}\n</passages>\n\n"
+        f"Question: {cleaned_question}"
+    )
 
     sources = tuple(passage.url for passage in passages)
 

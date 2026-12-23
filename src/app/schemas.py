@@ -82,3 +82,25 @@ class AskResponse(BaseModel):
     answer: str
     answered: bool
     sources: list[SourceOut]
+
+
+class TurnOut(AskResponse):
+    """One saved question and its answer.
+
+    Attributes:
+        question: The user's question.
+    """
+
+    question: str
+
+
+class SessionResponse(BaseModel):
+    """The signed-in user's current conversation.
+
+    Attributes:
+        turns: Completed turns, oldest first.
+        max_turns: Number of questions a session allows.
+    """
+
+    turns: list[TurnOut]
+    max_turns: int

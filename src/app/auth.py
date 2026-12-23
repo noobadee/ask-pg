@@ -99,11 +99,11 @@ class ClerkAuthMiddleware:
             receive: The ASGI receive channel.
             send: The ASGI send channel.
         """
-        if (
-            scope["type"] != "http"
-            or scope["method"] != "POST"
-            or scope["path"] not in self._paths
-        ):
+        protected = scope["type"] == "http" and (
+            (scope["method"] == "POST" and scope["path"] in self._paths)
+            or (scope["path"] == "/session" and scope["method"] in {"GET", "DELETE"})
+        )
+        if not protected:
             await self._app(scope, receive, send)
             return
 
