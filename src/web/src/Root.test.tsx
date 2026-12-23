@@ -51,11 +51,13 @@ describe('Root', () => {
 
   it('sends the session token with each question and shows the account menu', async () => {
     auth.current = signedIn('session-token');
-    const fetchMock = vi.fn(async () =>
-      sseBody(
-        'event: delta\ndata: {"text":"Answer."}\n\n',
-        'event: done\ndata: {"answer":"Answer.","answered":true,"sources":[]}\n\n',
-      ),
+    const fetchMock = vi.fn(async (url: string, _init: RequestInit) =>
+      url.endsWith('/session')
+        ? Response.json({ turns: [], max_turns: 10 })
+        : sseBody(
+            'event: delta\ndata: {"text":"Answer."}\n\n',
+            'event: done\ndata: {"answer":"Answer.","answered":true,"sources":[]}\n\n',
+          ),
     );
     vi.stubGlobal('fetch', fetchMock);
     const { user } = renderWithUser(<Root apiBaseUrl="https://api.test" />);
@@ -69,14 +71,14 @@ describe('Root', () => {
     );
 
     expect(await screen.findByText('Answer.')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [
-      string,
-      RequestInit,
-    ];
-    expect(url).toBe('https://api.test/ask/stream');
-    expect(new Headers(init.headers).get('Authorization')).toBe(
-      'Bearer session-token',
+    const asks = fetchMock.mock.calls.filter(([url]) =>
+      url.endsWith('/ask/stream'),
     );
+    expect(asks).toHaveLength(1);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(new Headers(init.headers).get('Authorization')).toBe(
+        'Bearer session-token',
+      );
+    }
   });
 });

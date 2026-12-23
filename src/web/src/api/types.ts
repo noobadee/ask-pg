@@ -18,6 +18,17 @@ export interface AskResponse {
   sources: Source[];
 }
 
+/** One saved question and its answer. */
+export interface SessionTurn extends AskResponse {
+  question: string;
+}
+
+/** Response of GET /session. */
+export interface Session {
+  turns: SessionTurn[];
+  max_turns: number;
+}
+
 /** One decoded server-sent event from POST /ask/stream. */
 export type StreamEvent =
   | { type: 'delta'; text: string }

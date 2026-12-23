@@ -13,6 +13,8 @@ type StreamFactory = (
 function fakeClient(factory: StreamFactory): ApiClient {
   return {
     askStream: (request, options) => factory(request, options?.signal),
+    getSession: async () => ({ turns: [], max_turns: 10 }),
+    deleteSession: async () => undefined,
   };
 }
 

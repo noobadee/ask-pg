@@ -1,6 +1,6 @@
 import { ApiError, errorFromResponse } from '@/api/errors';
 import { parseEventStream } from '@/api/sse';
-import type { AskRequest, StreamEvent } from '@/api/types';
+import type { AskRequest, Session, StreamEvent } from '@/api/types';
 
 /** Returns the current session token, or null when nobody is signed in. */
 export type GetToken = () => Promise<string | null>;
@@ -31,6 +31,10 @@ export interface ApiClient {
     request: AskRequest,
     options?: AskStreamOptions,
   ): AsyncGenerator<StreamEvent>;
+  /** Load the signed-in user's conversation. */
+  getSession(options?: AskStreamOptions): Promise<Session>;
+  /** Delete the conversation, so the next question starts a new one. */
+  deleteSession(): Promise<void>;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -45,32 +49,20 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   const baseUrl = options.baseUrl.replace(/\/+$/, '');
   const fetchImpl = options.fetchImpl ?? ((...args) => fetch(...args));
 
-  async function buildHeaders(): Promise<Headers> {
-    const headers = new Headers({
-      'Content-Type': 'application/json',
-      Accept: 'text/event-stream',
-    });
+  /** Send one authorized request and turn failures into ApiError. */
+  async function send(
+    path: string,
+    init: RequestInit,
+    headers: Headers = new Headers(),
+  ): Promise<Response> {
     const token = options.getToken ? await options.getToken() : null;
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
     }
-    return headers;
-  }
-
-  async function openStream(
-    request: AskRequest,
-    signal: AbortSignal | undefined,
-  ): Promise<ReadableStream<Uint8Array>> {
-    const headers = await buildHeaders();
 
     let response: Response;
     try {
-      response = await fetchImpl(`${baseUrl}/ask/stream`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(request),
-        signal,
-      });
+      response = await fetchImpl(`${baseUrl}${path}`, { ...init, headers });
     } catch (error) {
       throw isAbortError(error) ? error : toNetworkError(error);
     }
@@ -78,6 +70,21 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (!response.ok) {
       throw await errorFromResponse(response);
     }
+    return response;
+  }
+
+  async function openStream(
+    request: AskRequest,
+    signal: AbortSignal | undefined,
+  ): Promise<ReadableStream<Uint8Array>> {
+    const response = await send(
+      '/ask/stream',
+      { method: 'POST', body: JSON.stringify(request), signal },
+      new Headers({
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+      }),
+    );
     if (response.body === null) {
       throw new ApiError('unknown', 'The server sent an empty response');
     }
@@ -110,5 +117,19 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     );
   }
 
-  return { askStream };
+  async function getSession(
+    sessionOptions: AskStreamOptions = {},
+  ): Promise<Session> {
+    const response = await send('/session', {
+      method: 'GET',
+      signal: sessionOptions.signal,
+    });
+    return (await response.json()) as Session;
+  }
+
+  async function deleteSession(): Promise<void> {
+    await send('/session', { method: 'DELETE' });
+  }
+
+  return { askStream, getSession, deleteSession };
 }

@@ -69,5 +69,11 @@ export function describeError(error: ApiError): ErrorDescription {
         description: 'An unexpected error occurred. Try asking again.',
         retryable: true,
       };
+    case 'session_full':
+      return {
+        title: 'Session limit reached',
+        description: 'Start a new session to ask more questions.',
+        retryable: false,
+      };
   }
 }

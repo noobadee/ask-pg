@@ -1,5 +1,6 @@
 import { UserButton, useAuth } from '@clerk/react';
-import { useMemo } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
 import { createApiClient } from '@/api/client';
 import { App } from './App';
 import { AuthGate } from './auth/AuthGate';
@@ -15,8 +16,14 @@ function SignedInApp({ apiBaseUrl }: RootProps) {
     () => createApiClient({ baseUrl: apiBaseUrl, getToken: () => getToken() }),
     [apiBaseUrl, getToken],
   );
+  // Created per sign-in, so one user's cached conversation never reaches another.
+  const [queryClient] = useState(() => new QueryClient());
 
-  return <App client={client} headerAction={<UserButton />} />;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <App client={client} headerAction={<UserButton />} />
+    </QueryClientProvider>
+  );
 }
 
 export function Root({ apiBaseUrl }: RootProps) {

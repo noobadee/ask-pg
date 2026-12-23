@@ -1,6 +1,7 @@
 export type ApiErrorKind =
   | 'invalid_request'
   | 'unauthorized'
+  | 'session_full'
   | 'rate_limited'
   | 'upstream_failure'
   | 'unavailable'
@@ -34,6 +35,9 @@ export class ApiError extends Error {
 function kindForStatus(status: number): ApiErrorKind {
   if (status === 401 || status === 403) {
     return 'unauthorized';
+  }
+  if (status === 409) {
+    return 'session_full';
   }
   if (status === 422) {
     return 'invalid_request';

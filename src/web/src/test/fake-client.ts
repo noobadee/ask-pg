@@ -6,10 +6,19 @@ export type StreamFactory = (
   signal: AbortSignal | undefined,
 ) => AsyncGenerator<StreamEvent>;
 
-/** An ApiClient whose streams come from a test-supplied async generator. */
-export function fakeClient(factory: StreamFactory): ApiClient {
+/**
+ * An ApiClient whose streams come from a test-supplied async generator.
+ * The saved session is empty unless the test overrides the session calls.
+ */
+export function fakeClient(
+  factory: StreamFactory,
+  overrides: Partial<ApiClient> = {},
+): ApiClient {
   return {
     askStream: (request, options) => factory(request, options?.signal),
+    getSession: async () => ({ turns: [], max_turns: 10 }),
+    deleteSession: async () => undefined,
+    ...overrides,
   };
 }
 
